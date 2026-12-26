@@ -1,0 +1,30 @@
+name: Reportar un error
+description: Algo no funciona o se ve mal
+labels: [bug]
+body:
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué pasa
+      description: Incluye los pasos para repetirlo. Puedes agregar una captura.
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Versión de Windows
+      placeholder: Windows 11 24H2
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión de PastelDesk
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: pantalla
+    attributes:
+      label: Resolución y escala de la pantalla
+      placeholder: 1920x1080 al 125 %

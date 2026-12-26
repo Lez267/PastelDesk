@@ -13,8 +13,8 @@ call "%HERE%..\compilar.bat" "%TMPD%"
 if errorlevel 1 exit /b 1
 set "RES="
 for %%f in ("%TMPD%\fondos\preparados\*.cso") do set RES=!RES! /resource:"%%f",s/%%~nxf
-"%FW%\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ %~2 /win32manifest:"%HERE%Instalador.manifest" /win32icon:"%HERE%..\PastelDesk.ico" /codepage:65001 /out:"%OUT%PastelDesk-Instalador.exe" ^
+"%FW%\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ %~2 /win32manifest:"%HERE%Instalador.manifest" /win32icon:"%HERE%..\src\PastelDesk.ico" /codepage:65001 /out:"%OUT%PastelDesk-Instalador.exe" ^
  /r:"%FW%\WPF\PresentationFramework.dll" /r:"%FW%\WPF\PresentationCore.dll" /r:"%FW%\WPF\WindowsBase.dll" /r:"%FW%\System.Xaml.dll" ^
- /resource:"%TMPD%\PastelDesk.exe",app /resource:"%HERE%..\PastelDesk.ico",icono !RES! "%HERE%Instalador.cs" "%HERE%..\Version.cs"
+ /resource:"%TMPD%\PastelDesk.exe",app /resource:"%HERE%..\src\PastelDesk.ico",icono !RES! "%HERE%Instalador.cs" "%HERE%..\src\Version.cs"
 if errorlevel 1 exit /b 1
 exit /b 0

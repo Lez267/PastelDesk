@@ -259,7 +259,7 @@ static class Program
 #if PRUEBA
     static void Photo(string file)
     {
-        Pack.Fresh = true; Pack.Id = "PastelDesk Prueba"; var l = new List<BitmapSource>(); foreach (bool dark in new[] { false, true }) for (int k = 0; k < 5; k++)
+        Pack.Fresh = true; Pack.Id = "PastelDesk Prueba"; Pack.Dir = Pack.Dir.Replace(Environment.UserName, "Usuario"); var l = new List<BitmapSource>(); foreach (bool dark in new[] { false, true }) for (int k = 0; k < 5; k++)
         {
             var w = new Setup(k == 3 || k == 4, dark) { Left = -9000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false }; w.Show(); if (k == 1) { ((StackPanel)((Grid)w.Content).FindName("opts")).Visibility = Visibility.Collapsed; ((Button)((Grid)w.Content).FindName("go")).Visibility = Visibility.Collapsed; ((Border)((Grid)w.Content).FindName("bar")).Visibility = Visibility.Visible; ((Border)((Grid)w.Content).FindName("fill")).Width = 180; w.Title = "x"; w.Say("Copiando el programa...", .47); ((TextBlock)((Grid)w.Content).FindName("title")).Text = "Instalando PastelDesk"; } if (k == 2 || k == 4) w.End(null, false); w.UpdateLayout();
             var r = new RenderTargetBitmap(484, 650, 96, 96, PixelFormats.Pbgra32); r.Render((Visual)w.Content); l.Add(r); w.Close();
