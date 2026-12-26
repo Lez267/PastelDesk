@@ -1,0 +1,11 @@
+# Datos personales
+config.txt
+recordatorios.txt
+errores.txt
+*.tmp
+
+# Se generan solos
+*.exe
+*.anterior.exe
+fondos/
+carpetas/
