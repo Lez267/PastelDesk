@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="142" height="34" viewBox="0 0 142 34" role="img" aria-label="Licencia GPL-3.0">
+  <rect width="142" height="34" rx="13" fill="#F0D0F0"/>
+  <g fill="#16245A" font-family="'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13.500">
+    <text x="16" y="22" opacity=".78" textLength="52" lengthAdjust="spacingAndGlyphs">Licencia</text>
+    <text x="74" y="22" font-weight="600" textLength="52" lengthAdjust="spacingAndGlyphs">GPL-3.0</text>
+  </g>
+</svg>
