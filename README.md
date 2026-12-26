@@ -1,12 +1,13 @@
 <p align="center"><img src="docs/icono.png" width="96" alt=""></p>
 <h1 align="center">PastelDesk</h1>
 <p align="center">Widgets, barra y fondos para el escritorio de Windows.</p>
+<p align="center"><a href="../../releases/latest"><img src="docs/descargar.svg" alt="Descargar para Windows"></a></p>
 <p align="center">
-  <a href="../../releases/latest"><b>Descargar</b></a> ·
-  <a href="#funciones">Funciones</a> ·
-  <a href="#compilar">Compilar</a> ·
-  <a href="LICENSE">Licencia GPL-3.0</a>
+  <a href="../../releases"><img src="https://img.shields.io/github/v/release/Lez267/PastelDesk?label=versi%C3%B3n&color=1B3377" alt="Versión"></a>
+  <a href="../../releases"><img src="https://img.shields.io/github/downloads/Lez267/PastelDesk/total?label=descargas&color=1B3377" alt="Descargas"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Lez267/PastelDesk?label=licencia&color=1B3377" alt="Licencia"></a>
 </p>
+<p align="center"><a href="#funciones">Funciones</a> · <a href="#instalar">Instalar</a> · <a href="#compilar">Compilar</a> · <a href="#privacidad">Privacidad</a></p>
 
 ![Escritorio con PastelDesk](docs/capturas/escritorio.jpg)
 
