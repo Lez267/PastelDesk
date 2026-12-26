@@ -1,4 +1,4 @@
-﻿// Estilos compartidos, base de los paneles, panel rápido (volumen, brillo, Wi-Fi, Bluetooth) y lista de ventanas abiertas.
+﻿// Estilos compartidos, base de los paneles, volumen, brillo y lista de ventanas abiertas.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -18,7 +18,6 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using System.Windows.Threading;
-using Radios = global::Windows.Devices.Radios;
 
 static class Theme
 {
@@ -101,6 +100,7 @@ abstract class Pop
     protected virtual void Opened() { }
     protected virtual void Closed() { }
     protected virtual void Hook() { }
+    protected virtual bool Held { get { return false; } }   // sigue abierto aunque otra ventana tome el foco
 
     public void Toggle() { if (IsOpen) Hide(); else Show(); }
     public void Hide()
@@ -135,7 +135,7 @@ abstract class Pop
             w = new Window { Title = Title, WindowStyle = WindowStyle.None, Background = Brushes.Transparent, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true, UseLayoutRounding = true, ShowActivated = !test, WindowStartupLocation = WindowStartupLocation.Manual, FontFamily = App.Ui };
             Glass.Apply(w);
             w.Closing += (s, e) => { if (Application.Current != null && !Application.Current.Dispatcher.HasShutdownStarted) { e.Cancel = true; Hide(); } };
-            if (!test) w.Deactivated += (s, e) => Hide();
+            if (!test) w.Deactivated += (s, e) => { if (!Held) Hide(); };
             Hook(); w.PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape && !e.Handled) { Hide(); e.Handled = true; } };
             Build(null);
         }
@@ -146,7 +146,7 @@ abstract class Pop
         if (watch == null)
         {
             watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-            watch.Tick += (s, e) => { if ((DateTime.Now - shownAt).TotalMilliseconds > 700 && GetForegroundWindow() != new WindowInteropHelper(w).Handle) Hide(); };
+            watch.Tick += (s, e) => { if (!Held && (DateTime.Now - shownAt).TotalMilliseconds > 700 && GetForegroundWindow() != new WindowInteropHelper(w).Handle) Hide(); };
         }
         watch.Start();
     }
@@ -181,7 +181,6 @@ abstract class Pop
 // Volumen general de Windows
 static class Audio
 {
-    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Enumerator { }
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IEnumerator { [PreserveSig] int EnumAudioEndpoints(int f, int m, out IntPtr p); [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IDevice d); }
     [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -199,12 +198,12 @@ static class Audio
         object en = null, vol = null; IDevice d = null;
         try
         {
-            en = new Enumerator(); if (((IEnumerator)en).GetDefaultAudioEndpoint(0, 1, out d) != 0 || d == null) return false;
+            en = Sound.Devices(); if (((IEnumerator)en).GetDefaultAudioEndpoint(0, 1, out d) != 0 || d == null) return false;
             Guid iid = typeof(IVolume).GUID; if (d.Activate(ref iid, 23, IntPtr.Zero, out vol) != 0) return false;
             return f((IVolume)vol);
         }
         catch (COMException) { return false; }
-        finally { if (vol != null) Marshal.ReleaseComObject(vol); if (d != null) Marshal.ReleaseComObject(d); if (en != null) Marshal.ReleaseComObject(en); }
+        finally { if (vol != null) Marshal.ReleaseComObject(vol); if (d != null) Marshal.ReleaseComObject(d); }
     }
     static Guid none = Guid.Empty;
     public static bool Get(out float v, out bool mute) { float a = 0; bool m = false; bool ok = Use(x => x.GetMasterVolumeLevelScalar(out a) == 0 && x.GetMute(out m) == 0); v = a; mute = m; return ok; }
@@ -233,108 +232,6 @@ static class Bright
                 try { using (var s = new ManagementObjectSearcher(@"root\wmi", "SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE")) foreach (ManagementObject o in s.Get()) o.InvokeMethod("WmiSetBrightness", new object[] { (uint)0, (byte)n }); } catch (Exception) { }
             }
         });
-    }
-}
-
-class QuickPanel : Pop
-{
-    const double W = 372;
-    Border mediaBox, art, wifi, blue, dark; Grid artHost; TextBlock title, artist, play, vIcon, vPct, bPct, bat; Slider vol, bri; FrameworkElement briRow; bool syncing; ImageSource shown; string shownApp; bool artInit; int brightness = -2;
-    Radios.Radio rWifi, rBlue;
-    public QuickPanel(App a, bool t) : base(a, t) { }
-    protected override string Title { get { return "Panel rápido de PastelDesk"; } }
-    protected override Point Origin { get { return new Point(.8, 1); } }
-    protected override IEnumerable<FrameworkElement> Parts() { var c = ((StackPanel)briRow.Parent).Children.OfType<FrameworkElement>().ToList(); return c.Take(1).Concat(tiles.Children.OfType<FrameworkElement>()).Concat(c.Skip(2)); }
-    System.Windows.Controls.Primitives.UniformGrid tiles; public UIElement DarkTile { get { return dark; } }
-    public Slider Volume { get { return vol; } }
-    public int Brightness { get { return brightness; } }
-    public string RadioState { get { return "Wi-Fi " + (rWifi == null ? "no encontrado" : rWifi.State.ToString()) + ", Bluetooth " + (rBlue == null ? "no encontrado" : rBlue.State.ToString()); } }
-
-    protected override FrameworkElement Body()
-    {
-        // Música
-        artHost = new Grid(); art = App.Card(52, 52, 14, P.Prim, artHost); artInit = false; title = App.L("", 14, P.Ink, FontWeights.SemiBold); artist = App.L("", 12, P.Sub, FontWeights.Normal); play = App.Icon(0xE768, 17, P.OnAcc);
-        var info = App.Col(title, artist); info.Width = 126; info.VerticalAlignment = VerticalAlignment.Center;
-        mediaBox = new Border { Height = 60, Margin = new Thickness(0, 0, 0, 14), Child = App.Row(art, App.M(info, 12, 0, 8, 0), app.MediaButtons(play)), Visibility = Visibility.Collapsed };
-        // Botones
-        wifi = Toggle(0xE701, "Wi-Fi", () => Flip(rWifi, "ms-settings:network-wifi")); blue = Toggle(0xE702, "Bluetooth", () => Flip(rBlue, "ms-settings:bluetooth")); dark = Toggle(0xE708, "Modo oscuro", app.ToggleDark);
-        tiles = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3, Margin = new Thickness(-4, 0, -4, 10) };
-        foreach (var b in new[] { wifi, blue, dark, Toggle(0xEC05, "Elegir red", () => Go("ms-availablenetworks:")), Toggle(0xE7A8, "Recortar", () => Go("ms-screenclip:")), Toggle(0xF08C, "Luz nocturna", () => Go("ms-settings:nightlight")) }) tiles.Children.Add(b);
-        Paint(dark, app.IsDark);
-        // Brillo y volumen
-        bri = new Slider { Minimum = 1, Maximum = 100, SmallChange = 5, LargeChange = 10 }; System.Windows.Automation.AutomationProperties.SetName(bri, "Brillo"); bPct = App.T("", 13, P.Ink, FontWeights.SemiBold);
-        bri.ValueChanged += (s, e) => { bPct.Text = (int)bri.Value + "%"; if (!syncing) { brightness = (int)bri.Value; Bright.Set(brightness); } };
-        vol = new Slider { Maximum = 100, SmallChange = 2, LargeChange = 10 }; System.Windows.Automation.AutomationProperties.SetName(vol, "Volumen"); vPct = App.T("", 13, P.Ink, FontWeights.SemiBold); vIcon = App.Icon(0xE767, 17, P.Ink);
-        vol.ValueChanged += (s, e) => { vPct.Text = (int)Math.Round(vol.Value) + "%"; if (!syncing) { Audio.Set((float)(vol.Value / 100)); Audio.Mute(false); Sync(); } };
-        var mute = App.Clickable(new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(12), Background = Brushes.Transparent, Child = vIcon }, "Silenciar o activar el sonido", () => { float v; bool m; if (Audio.Get(out v, out m)) { Audio.Mute(!m); Sync(); } });
-        briRow = Line(new Border { Width = 40, Height = 40, Child = App.Icon(0xE706, 17, P.Ink) }, bri, bPct); briRow.Visibility = brightness > 0 ? Visibility.Visible : Visibility.Collapsed;
-        // Pie
-        bat = App.L("", 13, P.Sub, FontWeights.SemiBold); var foot = new Grid { Height = 44, Margin = new Thickness(6, 10, 0, 0) };
-        var r = App.Row(App.Btn(40, 0xE771, P.Prim, P.Ink, "Fondos", app.ShowWalls), App.Btn(40, 0xE712, P.Prim, P.Ink, "Más opciones de Windows", () => { Hide(); Native.Keys(0x5B, 0x41); }), App.Btn(40, 0xE713, P.Prim, P.Ink, "Configuración", () => Go("ms-settings:"))); r.HorizontalAlignment = HorizontalAlignment.Right; foot.Children.Add(bat); foot.Children.Add(r);
-        var body = App.M(App.Col(mediaBox, tiles, briRow, Line(mute, vol, vPct), foot), 20, 20, 20, 16);
-        if (brightness > 0) { syncing = true; bri.Value = brightness; bPct.Text = brightness + "%"; syncing = false; }   // conserva el brillo al volver a dibujar
-        Sync(true); ShowMedia(app.media.Info); PaintRadios(); return body;
-    }
-    FrameworkElement Line(FrameworkElement icon, Slider s, TextBlock pct)
-    {
-        var g = new Grid { Height = 48 }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) }); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(52) });
-        s.VerticalAlignment = VerticalAlignment.Center; icon.HorizontalAlignment = HorizontalAlignment.Left; pct.HorizontalAlignment = HorizontalAlignment.Right; Grid.SetColumn(s, 1); Grid.SetColumn(pct, 2); g.Children.Add(icon); g.Children.Add(s); g.Children.Add(pct); return g;
-    }
-    Border Toggle(int glyph, string text, Action act)
-    {
-        var b = new Border { Height = 74, CornerRadius = new CornerRadius(20), Background = P.Prim, Margin = new Thickness(4), Child = null };
-        var i = App.Icon(glyph, 20, P.Ink); var t = App.T(text, 12, P.Ink, FontWeights.SemiBold); var c = App.Col(i, App.M(t, 0, 8, 0, 0)); c.VerticalAlignment = VerticalAlignment.Center; b.Child = c; App.Clickable(b, text, act, 1.03); return b;
-    }
-    void Paint(Border b, bool on) { b.Background = on ? P.Acc : P.Prim; foreach (TextBlock t in ((StackPanel)b.Child).Children) t.Foreground = on ? P.OnAcc : P.Ink; }
-    void PaintRadios() { if (wifi == null) return; Paint(wifi, rWifi != null && rWifi.State == Radios.RadioState.On); Paint(blue, rBlue != null && rBlue.State == Radios.RadioState.On); }
-    bool flipping; public bool Flipping { get { return flipping; } }
-    async void Flip(Radios.Radio r, string settings)
-    {
-        if (flipping) return; if (r == null) { Go(settings); return; }
-        flipping = true; var kind = r.Kind; var tile = kind == Radios.RadioKind.WiFi ? wifi : blue; var goal = r.State == Radios.RadioState.On ? Radios.RadioState.Off : Radios.RadioState.On; bool ok = false;
-        try
-        {
-            Paint(tile, goal == Radios.RadioState.On); tile.Opacity = .65;
-            if (await Media.Wait(r.SetStateAsync(goal)) == Radios.RadioAccessStatus.Allowed)
-                for (int i = 0; i < 20 && !ok; i++) { await Task.Delay(200); var now = (await Media.Wait(Radios.Radio.GetRadiosAsync())).FirstOrDefault(x => x.Kind == kind); if (now == null) continue; if (kind == Radios.RadioKind.WiFi) rWifi = now; else rBlue = now; ok = now.State == goal; }
-        }
-        catch (Exception) { }
-        flipping = false; wifi.Opacity = blue.Opacity = 1; PaintRadios(); if (!ok) Go(settings);   // si Windows no lo permitió, abre su página de ajustes
-    }
-    protected override void Opening() { Sync(true); var _ = LoadState(); }
-    async Task LoadState()
-    {
-        try
-        {
-            int b = await Task.Run(() => Bright.Get()); brightness = b; briRow.Visibility = b > 0 ? Visibility.Visible : Visibility.Collapsed; if (b > 0) { syncing = true; bri.Value = b; bPct.Text = b + "%"; syncing = false; }
-            if (rWifi == null && rBlue == null && await Media.Wait(Radios.Radio.RequestAccessAsync()) == Radios.RadioAccessStatus.Allowed)
-                foreach (var r in await Media.Wait(Radios.Radio.GetRadiosAsync())) { if (r.Kind == Radios.RadioKind.WiFi) rWifi = r; else if (r.Kind == Radios.RadioKind.Bluetooth) rBlue = r; }
-            PaintRadios();
-        }
-        catch (Exception) { }
-        if (w != null) { w.UpdateLayout(); Place(); }
-    }
-    public void Sync() { Sync(false); }
-    void Sync(bool force)
-    {
-        if (vol == null || !(force || IsOpen)) return;
-        float v; bool m; if (Audio.Get(out v, out m)) { if (!vol.IsMouseCaptureWithin) { syncing = true; vol.Value = Math.Round(v * 100); syncing = false; } vPct.Text = m ? "Mudo" : (int)Math.Round(v * 100) + "%"; vIcon.Text = char.ConvertFromUtf32(Audio.Glyph(v, m)); }
-        int p; bool ac; bat.Text = App.BatteryText(out p, out ac);
-        if (force || flipping) return; PaintRadios();
-    }
-    public void ShowMedia(MediaInfo m)
-    {
-        if (mediaBox == null) return;
-        var vis = m.Active && !string.IsNullOrEmpty(m.Title) ? Visibility.Visible : Visibility.Collapsed; bool moved = vis != mediaBox.Visibility; mediaBox.Visibility = vis;
-        title.Text = m.Title ?? ""; artist.Text = m.Artist ?? ""; play.Text = char.ConvertFromUtf32(m.Playing ? 0xE769 : 0xE768);
-        if (!artInit || !ReferenceEquals(shown, m.Art) || shownApp != m.App) { shown = m.Art; shownApp = m.App; artInit = true; ((FrameworkElement)title.Parent).Width = 126 - app.Cover(art, artHost, m, 52); }
-        if (moved && IsOpen) { w.UpdateLayout(); Place(); }
-    }
-    protected override void Place()
-    {
-        var wa = App.Area; w.Width = W * Z + Shadow * 2; w.SizeToContent = SizeToContent.Height;
-        double right = app.Dock != null && app.Dock.ActualWidth > 0 ? app.DockRight : wa.Right - 20;
-        w.Left = test ? -20000 : Math.Min(right, wa.Right - 12) - W * Z - Shadow; w.Top = wa.Bottom - App.BarSpace - 6 - w.ActualHeight + Shadow;
     }
 }
 

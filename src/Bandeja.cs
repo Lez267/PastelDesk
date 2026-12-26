@@ -15,6 +15,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 class TrayItem { public IntPtr Hwnd; public uint Uid, Msg, Ver, Pid; public Guid Id; public string Tip = "", Name = "", Exe = ""; public ImageSource Icon; public bool Hidden; public int Order; }
 
@@ -172,7 +173,26 @@ class TrayPanel : Pop
         hint = new TextBlock { FontSize = 12.5, Foreground = P.Sub, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 4, 6, 6) }; list = new StackPanel(); var v = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = list, MaxHeight = Math.Max(120, Math.Min(400, (App.Area.Height - App.BarSpace) / Z - 90)) }; Motion.SmoothScroll(v); shown = null; Fill();
         return App.M(App.Col(hint, v), Pad, Pad, Pad, Pad);
     }
-    protected override void Opening() { shown = null; Fill(); }
+    protected override void Opening() { shown = null; Fill(); app.TurnMore(true); }
+    protected override void Closed() { Hold(false); app.TurnMore(false); }
+    // Con el menú de una app abierto (clic derecho), este panel se queda: se cierra con la flechita o con un clic en otro lado
+    [StructLayout(LayoutKind.Sequential)] struct PT { public int x, y; } [StructLayout(LayoutKind.Sequential)] struct RC { public int l, t, r, b; }
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k); [DllImport("user32.dll")] static extern bool GetCursorPos(out PT p); [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(PT p); [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, int f); [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RC r);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n); [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    bool held; DispatcherTimer clicks; protected override bool Held { get { return held; } }
+    static bool Pressed() { return ((GetAsyncKeyState(1) | GetAsyncKeyState(2)) & 0x8001) != 0; }
+    void Hold(bool on)
+    {
+        held = on; if (!on) { if (clicks != null) clicks.Stop(); return; } Pressed();   // olvida el clic que lo abrió
+        if (clicks == null) { clicks = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) }; clicks.Tick += (s, e) => { PT p; if (Pressed() && GetCursorPos(out p) && Elsewhere(WindowFromPoint(p))) Hide(); }; } clicks.Start();
+    }
+    // Ni este panel, ni la barra, ni el menú de una app
+    internal bool Elsewhere(IntPtr h)
+    {
+        h = GetAncestor(h, 2); if (h == IntPtr.Zero) return true; uint pid; GetWindowThreadProcessId(h, out pid); if (pid == (uint)Process.GetCurrentProcess().Id) return h != new WindowInteropHelper(w).Handle && h != new WindowInteropHelper(app.Dock).Handle;
+        var c = new StringBuilder(64); GetClassName(h, c, 64); string n = c.ToString(); if (n == "#32768") return false; if (n.StartsWith("Shell_") || n == "Progman" || n == "WorkerW") return true; var s = System.Windows.Forms.Screen.PrimaryScreen.Bounds; RC r;
+        bool floats = (Native.GetWindowLong(h, -20) & 8) != 0 && (Native.GetWindowLong(h, -16) & 0xC00000) != 0xC00000; return !(floats && GetWindowRect(h, out r) && (long)(r.r - r.l) * (r.b - r.t) < (long)s.Width * s.Height / 2);   // algunas apps dibujan su propio menú: una ventana chica, sin título y siempre encima
+    }
     public void Fill()
     {
         if (list == null) return; var all = Tray.Items; string key = string.Join("|", all.Select(i => i.Order + i.Name + i.Tip + (i.Icon == null ? 0 : i.Icon.GetHashCode())).ToArray()); if (key == shown) return; shown = key;
@@ -193,7 +213,7 @@ class TrayPanel : Pop
         double l = all > 0 ? sum / all : .5; return !P.Dark && l > .62 ? P.Ink : P.Dark && l < .22 ? P.Sub : Brushes.Transparent;
     }
     static ImageSource Own(string exe) { try { using (var i = System.Drawing.Icon.ExtractAssociatedIcon(exe)) { var b = Imaging.CreateBitmapSourceFromHIcon(i.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions()); b.Freeze(); return b; } } catch (Exception) { return null; } }
-    void Press(TrayItem i, bool right, bool twice = false) { if (Tray.Click(i, right, twice)) return; hint.Visibility = Visibility.Visible; hint.Text = i.Name + " está abierta como administrador y Windows no deja controlarla desde aquí. Usa Ver la barra de Windows."; }
+    void Press(TrayItem i, bool right, bool twice = false) { Hold(right); if (Tray.Click(i, right, twice)) return; hint.Visibility = Visibility.Visible; hint.Text = i.Name + " está abierta como administrador y Windows no deja controlarla desde aquí. Usa Ver la barra de Windows."; }
     protected override void Place()
     {
         var wa = App.Area; w.Width = W * Z + Shadow * 2; w.SizeToContent = SizeToContent.Height; double mid = wa.Right - 200; var b = app.moreAt; if (!test && b != null && b.IsVisible) try { mid = app.Dock.Left + b.TranslatePoint(new Point(b.ActualWidth / 2, 0), app.Dock).X; } catch (InvalidOperationException) { }

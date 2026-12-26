@@ -119,7 +119,7 @@ partial class App
         Rebuild();
         widgets.SourceInitialized += (s, e) => Pin(widgets, () => false);
         bar.SourceInitialized += (s, e) => { Pin(bar, () => OnTop); HwndSource.FromHwnd(new WindowInteropHelper(bar).Handle).AddHook((IntPtr h, int msg, IntPtr wp, IntPtr lp, ref bool done) => { Solo.Message(msg); return IntPtr.Zero; }); };
-        widgets.MouseLeftButtonDown += (s, e) => { double x0 = widgets.Left, y0 = widgets.Top; widgets.DragMove(); if (Math.Abs(widgets.Left - x0) + Math.Abs(widgets.Top - y0) > 3) { Config.Set("x", widgets.Left); Config.Set("y", widgets.Top); home = null; Place(); Config.Set("x", widgets.Left); Config.Set("y", widgets.Top); } };
+        widgets.MouseLeftButtonDown += (s, e) => { if (Fixed) return; double x0 = widgets.Left, y0 = widgets.Top; widgets.DragMove(); if (Math.Abs(widgets.Left - x0) + Math.Abs(widgets.Top - y0) > 3) { Config.Set("x", widgets.Left); Config.Set("y", widgets.Top); home = null; Place(); Config.Set("x", widgets.Left); Config.Set("y", widgets.Top); } };
         bar.SizeChanged += (s, e) => { PlaceBar(); quick.Move(); notices.Move(); };
         widgets.Show(); bar.Show(); Place(); bar.Topmost = OnTop;
         if (BarHidden) { bar.Hide(); ShowTab(true); }
@@ -157,7 +157,7 @@ partial class App
     static void Timer(double sec, Action act) { var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(sec) }; t.Tick += (s, e) => act(); t.Start(); }
     static bool OnTop { get { return peek || !Solo.FullScreen && (Solo.On || Config.Get("barraVisible", "0") == "1"); } }
     // Esconder la barra: queda solo una pestaña en la orilla para volver a sacarla
-    Window tab; static bool BarHidden { get { return Config.Get("barraEscondida", "0") == "1"; } } internal static double BarSpace { get { return BarHidden ? 24 : 78 * barZoom; } } static double barZoom = 1; Grid barRoot;
+    Window tab; static bool BarHidden { get { return Config.Get("barraEscondida", "0") == "1"; } } internal static double BarSpace { get { return BarHidden && !peek ? 24 : 78 * barZoom; } } static double barZoom = 1; Grid barRoot;
     void HideBar(bool on)
     {
         if (on == BarHidden) return; Config.Set("barraEscondida", on ? "1" : "0"); CloseOthers(null); if (on) { BarOut(() => { if (BarHidden && !peek) bar.Hide(); }); ShowTab(true, 190); } else { ShowTab(false); BarIn(); }
@@ -174,16 +174,19 @@ partial class App
         ++slide; bool fresh = !bar.IsVisible; var e = (FrameworkElement)bar.Content; var m = Motion.Move(e); e.CacheMode = null; if (fresh && Motion.On) { m.BeginAnimation(TranslateTransform.YProperty, null); m.Y = bar.ActualHeight + 4; }
         bar.Show(); ApplyTop(); PlaceBar(); Motion.Go(m, TranslateTransform.YProperty, 0, 620, Motion.Soft, 0, fresh ? (double?)(bar.ActualHeight + 4) : null); if (fresh) Motion.Cascade(dockApps.Children.OfType<FrameworkElement>(), 0, 24, 18, 50);
     }
-    // En pantalla completa no se ve nada; la tecla Windows saca la barra un momento y la vuelve a guardar
+    // En pantalla completa no se ve nada; la tecla Windows saca la barra con su menú y luego se vuelve a guardar
     static bool peek; DispatcherTimer peekWatch; int peekIdle;
-    void WinTap() { widgets.Dispatcher.BeginInvoke(new Action(() => { if (Solo.CheckFull()) SoloChanged(); if (peek) Peek(false); else if (Solo.FullScreen || WinKey.FullScreen()) Peek(true); else ToggleStart(); })); }
+    void WinTap() { widgets.Dispatcher.BeginInvoke(new Action(() => { if (Solo.CheckFull()) SoloChanged(); if (startMenu.IsOpen) { startMenu.Hide(); if (peek) Peek(false); return; } if (!peek && (Solo.FullScreen || WinKey.FullScreen())) Peek(true); CloseOthers(startMenu); startMenu.Show(); })); }
+    bool AnyOpen { get { return new Pop[] { startMenu, quick, walls, notices, city, agenda, more }.Any(p => p.IsOpen); } }
     void Peek(bool on)
     {
-        if (on == peek) return; peek = on; if (peekWatch == null) { peekWatch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) }; peekWatch.Tick += (s, e) => { if (!Solo.FullScreen && !WinKey.FullScreen()) { Peek(false); return; } peekIdle = bar.IsMouseOver ? 0 : peekIdle + 1; if (peekIdle > 25) Peek(false); }; }
+        if (on == peek) return; peek = on; if (peekWatch == null) { peekWatch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) }; peekWatch.Tick += (s, e) => { if (AnyOpen) { peekIdle = 0; return; } if (!Solo.FullScreen && !WinKey.FullScreen()) { Peek(false); return; } peekIdle = bar.IsMouseOver ? 0 : peekIdle + 1; if (peekIdle > 25) Peek(false); }; }
         if (on) { peekIdle = 0; peekWatch.Start(); if (tab != null) tab.Hide(); bar.Hide(); BarIn(); return; }
         peekWatch.Stop(); if (OnTop && !BarHidden) { ApplyTop(); return; }
         peek = true; BarOut(() => { peek = false; if (BarHidden) { bar.Hide(); ShowTab(true); } else { ApplyTop(); var m = Motion.Move((FrameworkElement)bar.Content); m.BeginAnimation(TranslateTransform.YProperty, null); m.Y = 0; } });
     }
+    // Fijos: un clic accidental no los mueve. En "Acomodar widgets" siempre se puede
+    static bool Fixed { get { return Config.Get("widgetsFijos", "1") == "1"; } }
     // Distancia de la pestaña a la orilla de la pantalla
     internal const double TabUp = 4; internal static double TabHeight { get { return Math.Max(0, Math.Min(40, Config.Num("altoPestana", TabUp))); } }
     internal void SetTabHeight(double v) { Config.Set("altoPestana", v); if (tab != null) { tab.Content = Tab(); tab.UpdateLayout(); PlaceTab(); } }
@@ -204,6 +207,7 @@ partial class App
     TrayPanel more; internal FrameworkElement moreAt; void SyncTray() { if (Tray.Wanted && Config.Get("soloBarra", "0") == "1") Tray.Start(); else Tray.Stop(); ShowMore(); }
     void ShowMore() { if (moreAt == null) return; var v = Tray.On && Tray.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed; if (moreAt.Visibility == v) return; moreAt.Visibility = v; if (v != Visibility.Visible) more.Hide(); }
     void ToggleMore() { CloseOthers(more); more.Toggle(); }
+    TextBlock moreIcon; internal void TurnMore(bool open) { if (moreIcon != null) Motion.Go(moreIcon.RenderTransform, RotateTransform.AngleProperty, open ? 180 : 0, 420, Motion.Soft); }   // la flechita apunta hacia abajo cuando sirve para cerrar
     void PeekWindowsBar() { Solo.Disable(); var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) }; t.Tick += (s, e) => { t.Stop(); if (Config.Get("soloBarra", "0") == "1") Solo.Enable(SoloChanged); }; t.Start(); }
     // Avisos e indicador de volumen propios
     static bool OwnToasts { get { return Config.Get("avisosPropios", "1") == "1"; } }
@@ -216,6 +220,7 @@ partial class App
     void ToggleNotices() { CloseOthers(notices); toasts.Clear(); Badge(0); notices.Toggle(); }
     internal void Badge(int n) { if (badge != null) { bool on = n > 0; if (on != (badge.Tag != null)) { badge.Tag = on ? "si" : null; Motion.Go(badge.RenderTransform, ScaleTransform.ScaleXProperty, on ? 1 : 0, on ? 480 : 160, on ? Motion.Bouncy : Motion.In); Motion.Go(badge.RenderTransform, ScaleTransform.ScaleYProperty, on ? 1 : 0, on ? 480 : 160, on ? Motion.Bouncy : Motion.In); } } }
     internal AppEntry FindApp(string aumid) { return string.IsNullOrEmpty(aumid) ? null : startMenu.Apps.FirstOrDefault(a => string.Equals(a.Id, aumid, StringComparison.OrdinalIgnoreCase)); }
+    internal AppEntry FindExe(string exe) { return string.IsNullOrEmpty(exe) ? null : startMenu.Apps.FirstOrDefault(a => string.Equals(a.Target, exe, StringComparison.OrdinalIgnoreCase)) ?? startMenu.Apps.Where(a => a.Folder != null && exe.StartsWith(a.Folder, StringComparison.OrdinalIgnoreCase)).OrderByDescending(a => a.Folder.Length).FirstOrDefault(); }
     // Temporizador de enfoque: se ve en el reloj de la barra
     internal DateTime? FocusEnd; internal void Focus(int minutes) { FocusEnd = minutes > 0 ? DateTime.Now.AddMinutes(minutes) : (DateTime?)null; Tick(); }
     void FocusTick() { if (!FocusEnd.HasValue) return; if (DateTime.Now >= FocusEnd.Value) { FocusEnd = null; System.Media.SystemSounds.Exclamation.Play(); if (!notices.IsOpen) ToggleNotices(); } notices.PaintFocus(); }
@@ -406,7 +411,8 @@ partial class App
         var clock = Clickable(new Border { Height = 48, MinWidth = 96, CornerRadius = new CornerRadius(16), Background = Brushes.Transparent, Padding = new Thickness(18, 0, 18, 0), Child = cl }, "Notificaciones", ToggleNotices, 1.03);
         badge = new System.Windows.Shapes.Ellipse { Width = 9.6, Height = 9.6, UseLayoutRounding = false, Fill = P.Acc, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 11.2, 4, 0), IsHitTestVisible = false, RenderTransform = new ScaleTransform(0, 0), RenderTransformOrigin = new Point(.5, .5) }; var clockBox = new Grid(); clockBox.Children.Add(clock); clockBox.Children.Add(badge);
         Func<UIElement> line = () => new Border { Width = 2, Height = 26, CornerRadius = new CornerRadius(1), Background = P.TerMid, Margin = new Thickness(8, 0, 8, 0) };
-        moreAt = M(Clickable(new Border { Width = 34, Height = 48, CornerRadius = new CornerRadius(12), Background = Brushes.Transparent, Child = Icon(0xE70E, 12, P.Ink) }, "Apps en segundo plano", ToggleMore, 1.1), 0, 0, 4, 0); moreAt.Visibility = Tray.On && Tray.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        moreIcon = Icon(0xE70E, 12, P.Ink); moreIcon.RenderTransformOrigin = new Point(.5, .5); moreIcon.RenderTransform = new RotateTransform(more != null && more.IsOpen ? 180 : 0);
+        moreAt = M(Clickable(new Border { Width = 34, Height = 48, CornerRadius = new CornerRadius(12), Background = Brushes.Transparent, Child = moreIcon }, "Apps en segundo plano", ToggleMore, 1.1), 0, 0, 4, 0); moreAt.Visibility = Tray.On && Tray.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         var row = Row(start, line(), dockApps, line(), moreAt, tray, M(clockBox, 4, 0, 0, 0), M(Clickable(new Border { Width = 30, Height = 48, CornerRadius = new CornerRadius(12), Background = Brushes.Transparent, Child = Icon(0xE70D, 12, P.Sub) }, "Esconder la barra", () => HideBar(true), 1.1), 2, 0, 0, 0)); trayAt = tray;
         // Margen para la sombra y para que los rebotes no se corten en la orilla de la ventana
         dockRow = row; var box = new Open { Height = 64, Margin = new Thickness(BarSide, 18, BarSide, 8) }; box.Children.Add(new Card { CornerRadius = new CornerRadius(24), Background = P.Glass, Blur = 16, Depth = 2, Dim = .30 }); box.Children.Add(new Border { Padding = new Thickness(8), Child = row }); barRoot = new Open { Children = { box } }; Motion.Zoom(barRoot, barZoom); return barRoot;
@@ -492,6 +498,7 @@ partial class App
             m.Items.Add(MI("Notas y recordatorios...", () => OpenAgenda(DateTime.Today)));
             m.Items.Add(MI("Elegir ciudad para el clima...", AskCity));
             m.Items.Add(MI("Widgets más grandes", () => Scale(.1))); m.Items.Add(MI("Widgets más chicos", () => Scale(-.1)));
+            m.Items.Add(MI("Fijar widgets", () => Config.Set("widgetsFijos", Fixed ? "0" : "1"), Fixed));
             m.Items.Add(MI("Acomodar widgets...", OpenArrange));
             m.Items.Add(new Separator());
             m.Items.Add(MI("Esconder la barra", () => HideBar(!BarHidden), BarHidden));
