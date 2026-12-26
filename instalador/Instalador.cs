@@ -26,7 +26,7 @@ using Microsoft.Win32;
 // ---------- Lo que se hace en la PC ----------
 static class Pack
 {
-    public static string Id = "PastelDesk", Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "PastelDesk"); public static bool Probe, Fresh;   // Probe: ensayo en otra carpeta
+    public static string Id = "PastelDesk", Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "PastelDesk"); public static bool Probe = false, Fresh = false;   // Probe: ensayo en otra carpeta
     // Si ya está instalado, se usa la carpeta donde quedó
     public static void Find() { try { using (var k = Registry.CurrentUser.OpenSubKey(UninstallKey + Id)) { var d = k == null ? null : k.GetValue("InstallLocation") as string; if (!string.IsNullOrEmpty(d) && File.Exists(Path.Combine(d, "PastelDesk.exe"))) Dir = d; } } catch (Exception) { } }
     // El programa pesa poco; el resto es para los fondos que se guardan en alta resolución
