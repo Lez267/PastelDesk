@@ -144,7 +144,7 @@ static class Motion
             if (Math.Abs(pos - goal) < .35 && Math.Abs(vel) < 9 && goal >= 0 && goal <= max) { pos = goal; end(true); } else put(pos);
         };
         // La lista ya dibujada se guarda como imagen; con contenidos enormes no conviene
-        Action cache = () => { var c = s.Content as FrameworkElement; if (c == null || !On) return; double z = Dpi(s); bool fit = s.ScrollableHeight > 0 && c.ActualHeight * z < 7600; if (fit != (c.CacheMode != null)) c.CacheMode = fit ? new BitmapCache(z) { SnapsToDevicePixels = true } : null; };
+        Action cache = () => { var c = s.Content as FrameworkElement; if (c == null || !On) return; double z = Dpi(s); bool fit = s.ScrollableHeight > 0 && c.ActualHeight * z < 7600; if (fit != (c.CacheMode != null)) c.CacheMode = fit ? new BitmapCache(z) { SnapsToDevicePixels = true } : null; s.InvalidateVisual(); };   // y se vuelve a pintar todo el hueco: si no, quedaban renglones viejos al acortarse la lista
         s.ScrollChanged += (o, e) => { if (e.ExtentHeightChange != 0 || e.ViewportHeightChange != 0) cache(); if (run && !own && (e.VerticalChange != 0 || !ReferenceEquals(list, Move((FrameworkElement)s.Content)))) end(false); };
         s.PreviewMouseDown += (o, e) => end(true); s.Unloaded += (o, e) => end(true);
         s.PreviewMouseWheel += (o, e) =>

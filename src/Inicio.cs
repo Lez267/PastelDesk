@@ -1,4 +1,4 @@
-﻿// Menú Inicio propio de PastelDesk: apps instaladas, buscador, fijadas y apagado.
+﻿// Menú Inicio propio de PastelDesk: apps instaladas, buscador de apps y ajustes, fijadas y apagado.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -155,8 +155,8 @@ class StartMenu : Pop
         w.PreviewKeyDown += (s, e) =>
         {
             if (e.Key == Key.Escape && q.Text != "") { q.Text = ""; e.Handled = true; }
-            else if (e.Key == Key.Enter && q.IsKeyboardFocused && hits.Children.Count > 0 && q.Text.Trim() != "") { Launch((AppEntry)((Button)hits.Children[0]).Tag); e.Handled = true; }
-            else if (e.Key == Key.Down && q.IsKeyboardFocused) { var p = q.Text.Trim() == "" ? (pinned.Children.Count > 0 ? pinned : all) : hits; if (p.Children.Count > 0) ((Button)p.Children[0]).Focus(); e.Handled = true; }
+            else if (e.Key == Key.Enter && q.IsKeyboardFocused && first != null && q.Text.Trim() != "") { first(); e.Handled = true; }
+            else if (e.Key == Key.Down && q.IsKeyboardFocused) { var p = q.Text.Trim() == "" ? (pinned.Children.Count > 0 ? pinned : all) : found.Children.OfType<Panel>().FirstOrDefault(); var b = p != null ? p.Children.OfType<Button>().FirstOrDefault() : null; if (b != null) b.Focus(); e.Handled = true; }
         };
         w.PreviewTextInput += (s, e) => { if (!q.IsKeyboardFocused && e.Text.Trim() != "") { q.Focus(); q.Text += e.Text; q.CaretIndex = q.Text.Length; e.Handled = true; } };
     }
@@ -175,8 +175,8 @@ class StartMenu : Pop
         string text = q == null ? "" : q.Text;
         // Buscador
         q = new TextBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = P.Ink, CaretBrush = P.Ink, FontSize = 17, VerticalContentAlignment = VerticalAlignment.Center, FocusVisualStyle = null };
-        System.Windows.Automation.AutomationProperties.SetName(q, "Buscar apps");
-        hint = new TextBlock { Text = "Busca una app", FontSize = 17, Foreground = P.Sub, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(3, 0, 0, 0), IsHitTestVisible = false };
+        System.Windows.Automation.AutomationProperties.SetName(q, "Buscar apps y ajustes");
+        hint = new TextBlock { Text = "Busca apps y ajustes", FontSize = 17, Foreground = P.Sub, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(3, 0, 0, 0), IsHitTestVisible = false };
         var box = new Grid(); box.Children.Add(hint); box.Children.Add(q);
         var lens = App.M(App.Icon(0xE721, 18, P.Ink), 18, 0, 14, 0); DockPanel.SetDock(lens, Dock.Left);
         var bar = new DockPanel(); bar.Children.Add(lens); bar.Children.Add(box);
@@ -230,13 +230,21 @@ class StartMenu : Pop
     {
         string t = q.Text.Trim(); hint.Visibility = q.Text == "" ? Visibility.Visible : Visibility.Collapsed;
         home.Visibility = t == "" ? Visibility.Visible : Visibility.Collapsed; found.Visibility = t == "" ? Visibility.Collapsed : Visibility.Visible;
-        found.Children.Clear(); hits.Children.Clear(); if (t == "") return;
-        foreach (var a in Search(t).Take(18)) hits.Children.Add(Tile(a));
-        found.Children.Add(hits.Children.Count > 0 ? (UIElement)hits : new TextBlock { Text = "No hay apps con ese nombre.", FontSize = 15, Foreground = P.Ink, Margin = new Thickness(10, 8, 0, 14) });
+        found.Children.Clear(); hits.Children.Clear(); first = null; if (t == "") return;
+        var ap = Search(t).Take(18).ToList(); foreach (var a in ap) hits.Children.Add(Tile(a));
+        int rank; tune = new StackPanel(); var se = Settings.Find(t, out rank).Take(6).ToList(); foreach (var s0 in se) { var s = s0; tune.Children.Add(Row(s.Glyph, s.Name, () => Go(s.Open))); }
+        // Arriba va lo que más se parece a lo escrito; Enter abre lo primero
+        bool settings = se.Count > 0 && (ap.Count == 0 || rank == 0 && Near(ap[0].Name, t) > 0 || rank == 1 && Near(ap[0].Name, t) > 1);
+        Action showApps = () => { if (ap.Count == 0) return; found.Children.Add(Head("Apps")); found.Children.Add(hits); }, showSettings = () => { if (se.Count == 0) return; found.Children.Add(Head("Ajustes de Windows")); found.Children.Add(tune); };
+        if (settings) { showSettings(); showApps(); first = () => Go(se[0].Open); } else { showApps(); showSettings(); if (ap.Count > 0) first = () => Launch(ap[0]); }
+        if (first == null) found.Children.Add(new TextBlock { Text = "No hay apps ni ajustes con ese nombre.", FontSize = 15, Foreground = P.Ink, Margin = new Thickness(10, 8, 0, 14) });
         found.Children.Add(Row(0xE8B7, "Buscar archivos con Windows", () => { Hide(); Native.Keys(0x5B, 0x53); }));
         found.Children.Add(Row(0xE774, "Buscar «" + t + "» en Google", () => Go("https://www.google.com/search?q=" + Uri.EscapeDataString(t))));
         scroll.ScrollToTop();
     }
+    Action first; StackPanel tune; public StackPanel Tune { get { return tune; } }
+    // 0: empieza con lo escrito. 1: empieza alguna de sus palabras. 2: lo trae en medio
+    static int Near(string name, string t) { int i = CultureInfo.CurrentCulture.CompareInfo.IndexOf(name, t, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace); return i == 0 ? 0 : i > 0 && name[i - 1] == ' ' ? 1 : 2; }
     // Sin importar mayúsculas ni acentos; primero las que empiezan con lo escrito
     public IEnumerable<AppEntry> Search(string t)
     {

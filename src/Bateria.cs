@@ -1,6 +1,7 @@
 ﻿// Batería: icono de la barra y animaciones al conectar, desconectar, cargar por completo o quedar poca carga.
 // En una PC sin batería no aparece nada de esto.
 using System;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -18,6 +19,20 @@ struct PowerNow
         if (PowerTest.On) return PowerTest.Now; var p = WF.SystemInformation.PowerStatus;
         return new PowerNow { Has = (p.BatteryChargeStatus & WF.BatteryChargeStatus.NoSystemBattery) == 0 && p.BatteryLifePercent <= 1, Ac = p.PowerLineStatus == WF.PowerLineStatus.Online, Pct = (int)Math.Round(Math.Min(1, p.BatteryLifePercent) * 100), Left = p.BatteryLifeRemaining };
     }
+}
+
+// Ahorro de energía de Windows: el mismo interruptor que su panel rápido, sin pedir permisos de administrador
+static class Saver
+{
+    [StructLayout(LayoutKind.Sequential)] struct Power { public byte Ac, Flag, Pct, Saving; public int Left, Full; }
+    [DllImport("kernel32.dll")] static extern bool GetSystemPowerStatus(out Power p);
+    [DllImport("ntdll.dll")] static extern int NtQueryWnfStateData(ref ulong name, IntPtr type, IntPtr scope, out uint stamp, byte[] data, ref uint size);
+    [DllImport("ntdll.dll")] static extern int NtUpdateWnfStateData(ref ulong name, byte[] data, int size, IntPtr type, IntPtr scope, uint match, uint check);
+    static ulong name = 0x41C6013DA3BC3075;
+    static int Choice() { try { uint st, n = 4; var b = new byte[4]; return NtQueryWnfStateData(ref name, IntPtr.Zero, IntPtr.Zero, out st, b, ref n) == 0 && n == 4 ? BitConverter.ToInt32(b, 0) : 0; } catch (EntryPointNotFoundException) { return 0; } }
+    public static bool On { get { Power p; return Choice() == 1 || GetSystemPowerStatus(out p) && p.Saving == 1; } }
+    // 1 lo prende y 2 lo apaga; devuelve si Windows lo aceptó
+    public static bool Set(bool on) { int v = on ? 1 : 2; try { return NtUpdateWnfStateData(ref name, BitConverter.GetBytes(v), 4, IntPtr.Zero, IntPtr.Zero, 0, 0) == 0 && Choice() == v; } catch (EntryPointNotFoundException) { return false; } }
 }
 
 // Para probar cada caso sin tocar el cargador

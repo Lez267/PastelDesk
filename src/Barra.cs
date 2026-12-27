@@ -45,7 +45,8 @@ static class Solo
     public static bool CheckFull() { bool full = MainFull(); if (full == FullScreen) return false; FullScreen = full; return true; }
     delegate bool EnumProc(IntPtr h, IntPtr l); [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l); [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h); [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
     static bool IsShell(string n) { return n == "Progman" || n == "WorkerW" || n.StartsWith("Shell_") || n.StartsWith("Windows.UI.Core") || n.StartsWith("XamlExplorerHost"); }
-    static bool Fills(IntPtr h, RECT r, System.Drawing.Rectangle s) { int st = Native.GetWindowLong(h, -16); return r.l <= s.Left && r.t <= s.Top && r.r >= s.Right && r.b >= s.Bottom && !(IsZoomed(h) && ((st & 0xC00000) == 0xC00000 || (st & 0x40000) != 0)); }
+    // Chrome y otros se encogen 1 píxel cuando su pantalla completa deja de estar activa: siguen contando
+    static bool Fills(IntPtr h, RECT r, System.Drawing.Rectangle s) { int st = Native.GetWindowLong(h, -16), gap = (st & 0xC40000) == 0 ? 2 : 0; return r.l <= s.Left + gap && r.t <= s.Top + gap && r.r >= s.Right - gap && r.b >= s.Bottom - gap && !(IsZoomed(h) && ((st & 0xC00000) == 0xC00000 || (st & 0x40000) != 0)); }
     // Lo que llena la pantalla principal, esté activo o no: con dos monitores se puede estar usando el otro mientras el juego sigue ahí
     public static bool MainFull()
     {
