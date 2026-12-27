@@ -1,5 +1,15 @@
 # Cambios
 
+## 1.1.0
+
+- Panel rápido con dos páginas de botones, redes Wi-Fi y aparatos Bluetooth.
+- Salida de sonido, sonido espacial y volumen de cada app.
+- El menú Inicio también busca ajustes de Windows.
+- Opción para fijar los widgets.
+- La tecla Windows abre el menú también en pantalla completa.
+- El panel de segundo plano ya no se cierra con el clic derecho.
+- Corregido: renglones viejos que quedaban pintados al buscar.
+
 ## 1.0.0
 
 Primera versión.
