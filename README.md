@@ -3,7 +3,7 @@
 <p align="center">Widgets, barra y fondos para el escritorio de Windows.</p>
 <p align="center"><a href="../../releases/latest"><img src="docs/descargar.svg" alt="Descargar para Windows"></a></p>
 <p align="center">
-  <a href="../../releases/latest"><img src="docs/version.svg" alt="Versión 1.1.1"></a>&nbsp;
+  <a href="../../releases/latest"><img src="docs/version.svg" alt="Versión 1.2.0"></a>&nbsp;
   <a href="LICENSE"><img src="docs/licencia.svg" alt="Licencia GPL-3.0"></a>
 </p>
 <p align="center"><a href="#funciones">Funciones</a> · <a href="#instalar">Instalar</a> · <a href="#compilar">Compilar</a> · <a href="#privacidad">Privacidad</a></p>
@@ -19,7 +19,7 @@
 - **Widgets:** reloj, clima, estado de la PC, calendario, notas con recordatorio y música.
 - **Barra flotante:** apps abiertas, apps en segundo plano, volumen, batería y notificaciones. Se esconde en juegos y pantalla completa.
 - **Panel rápido:** redes Wi-Fi, aparatos Bluetooth, salida de sonido, volumen de cada app y ahorro de energía.
-- **Menú Inicio:** busca apps y ajustes de Windows. Se puede abrir con la tecla Windows.
+- **Menú Inicio:** busca apps y ajustes de Windows. Con clic derecho fijas una app en la barra. Se puede abrir con la tecla Windows.
 - **Fondos:** 9 diseños en cualquier color, para modo claro y oscuro, fijos o animados, hasta 4K.
 - **Carpetas:** 6 diseños de icono que combinan con tu tema.
 - **Personalizar:** colores, tamaños y el lugar de cada widget.

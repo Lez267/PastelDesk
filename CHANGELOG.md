@@ -1,7 +1,8 @@
 # Cambios
 
-## 1.1.1
+## 1.2.0
 
+- Fijar una app en la barra desde el menú Inicio, también al buscarla.
 - Corregido: los botones de la barra ya cierran su panel, también la flechita de apps en segundo plano.
 - Corregido: en sonido espacial solo salen los formatos que se pueden usar.
 
