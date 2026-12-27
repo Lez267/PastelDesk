@@ -476,7 +476,7 @@ partial class App
             foreach (var w in i.Wins) { var w1 = w; m.Items.Add(MI(w.Title.Length > 46 ? w.Title.Substring(0, 45) + "…" : w.Title, w1.Activate)); }
             if (i.Wins.Count > 0) m.Items.Add(new Separator());
             m.Items.Add(MI(i.Wins.Count > 0 ? "Abrir otra ventana" : "Abrir", () => OpenApp(i.App)));
-            if (i.App.Id != null) m.Items.Add(MI(i.Pinned ? "Quitar de la barra" : "Fijar en la barra", () => { var l = DockPins(); l.Remove(i.App.Id); if (!i.Pinned) l.Add(i.App.Id); Config.Set("barra", string.Join("|", l.ToArray())); UpdateDock(); }));
+            if (i.App.Id != null) m.Items.Add(MI(i.Pinned ? "Quitar de la barra" : "Fijar en la barra", () => PinDock(i.App.Id, !i.Pinned)));
             if (i.Wins.Count > 0) m.Items.Add(MI(i.Wins.Count > 1 ? "Cerrar sus " + i.Wins.Count + " ventanas" : "Cerrar ventana", () => { foreach (var w in i.Wins) w.Close(); }));
         };
         g.ContextMenu = m; return g;
@@ -493,6 +493,9 @@ partial class App
         string s = Config.Get("barra", null);
         return s != null ? s.Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries).ToList() : startMenu.Pins().Take(7).ToList();
     }
+
+    internal bool InDock(string id) { return DockPins().Contains(id); }
+    internal void PinDock(string id, bool on) { var l = DockPins(); l.Remove(id); if (on) l.Add(id); Config.Set("barra", string.Join("|", l.ToArray())); UpdateDock(); }
 
     internal static void OpenApp(AppEntry a) { if (a.Id == null) Open(a.Target); else Start("explorer.exe", "\"shell:AppsFolder\\" + a.Id + "\""); }
     internal static void Open(string cmd) { Start(cmd, null); }

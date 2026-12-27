@@ -215,7 +215,7 @@ class StartMenu : Pop
         b.MouseEnter += (s, e) => { to(1.12, 480, Motion.Bouncy); Motion.Radius(box, 25, 480, Motion.Soft); }; b.MouseLeave += (s, e) => { to(1, 420, Motion.Soft); Motion.Radius(box, 16, 420, Motion.Soft); }; b.PreviewMouseLeftButtonDown += (s, e) => to(.9, 110, Motion.Out);
         b.Click += (s, e) => Launch(a);
         var m = new ContextMenu(); m.Items.Add(new MenuItem());
-        m.Opened += (s, e) => { m.Items.Clear(); bool p = Pins().Contains(a.Id); m.Items.Add(App.MI(p ? "Quitar de fijadas" : "Fijar arriba", () => Pin(a, !p))); };
+        m.Opened += (s, e) => { m.Items.Clear(); bool p = Pins().Contains(a.Id), d = app.InDock(a.Id); m.Items.Add(App.MI(d ? "Quitar de la barra" : "Fijar en la barra", () => app.PinDock(a.Id, !d))); m.Items.Add(App.MI(p ? "Quitar de fijadas" : "Fijar arriba", () => Pin(a, !p))); };
         b.ContextMenu = m; return b;
     }
     void Fill()
