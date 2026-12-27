@@ -6,6 +6,7 @@
 - Vista previa de las ventanas al dejar el mouse sobre una app de la barra.
 - Clima por horas y de los próximos días al hacer clic en su widget.
 - Guardar los ajustes en un archivo y usarlos en otra PC.
+- Aviso cuando hay una versión nueva, con un botón para actualizar.
 
 ## 1.2.0
 
