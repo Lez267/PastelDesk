@@ -18,7 +18,7 @@ static class Backup
 
     static Backup()
     {
-        foreach (var k in "animado avisosPropios bandeja barraEscondida barraVisible oscuro soloBarra teclaWindows vistas vivoBateria widgetsFijos".Split(' ')) Known[k] = v => v == "0" || v == "1";
+        foreach (var k in "actualizar animado avisosPropios bandeja barraEscondida barraVisible oscuro soloBarra teclaWindows vistas vivoBateria widgetsFijos".Split(' ')) Known[k] = v => v == "0" || v == "1";
         Action<string, double, double> num = (k, lo, hi) => Known[k] = v => { double d; return double.TryParse(v, NumberStyles.Float, Inv, out d) && d >= lo && d <= hi; };
         num("altoPestana", 0, 40); num("escala", .3, 2.4); num("lat", -90, 90); num("lon", -180, 180); num("vivoFps", 10, 500); num("x", -30000, 30000); num("y", -30000, 30000); num("carpetas", 0, Folders.Names.Length - 1); foreach (var k in Sizes.Keys) if (k != "escala") num(k, Sizes.Min, Sizes.Max);
         Known["avisosLado"] = v => v == "derecha" || v == "barra"; Known["ciudad"] = v => v.Length <= 80; Known["color"] = v => v == "gris" || Regex.IsMatch(v, @"^([0-9]|[1-9][0-9]|[12][0-9][0-9]|3[0-5][0-9])$");

@@ -125,7 +125,7 @@ partial class App
         if (BarHidden) { Park(); Gone(); ShowTab(true); }
         if (testFile == null) { if (Config.Get("soloBarra", "0") == "1") { Solo.Enable(SoloChanged); SyncTray(); } else Solo.Repair(); }
         if (testFile == null && UseWinKey) WinKey.Start(WinTap);
-        osd = new Osd(this); batteryCard = new BatteryCard(this); PowerModeChangedEventHandler power = (s, e) => { if (e.Mode == PowerModes.StatusChange) wpf.Dispatcher.BeginInvoke(new Action(Tick)); }; SystemEvents.PowerModeChanged += power; toasts = new Toasts(this); if (testFile == null) { Solo.StartGuard(); var boot = Boot.Check(); if (OwnToasts) { var _ = SetToasts(true); } }
+        osd = new Osd(this); batteryCard = new BatteryCard(this); PowerModeChangedEventHandler power = (s, e) => { if (e.Mode == PowerModes.StatusChange) wpf.Dispatcher.BeginInvoke(new Action(Tick)); }; SystemEvents.PowerModeChanged += power; toasts = new Toasts(this); if (testFile == null) { Solo.StartGuard(); var boot = Boot.Check(); if (OwnToasts) { var _ = SetToasts(true); } StartUpdates(); }
         notices.StartPolling(); Enter();
         SystemEvents.DisplaySettingsChanged += (s, e) => wpf.Dispatcher.BeginInvoke(new Action(() => { Motion.Refresh(); Rebuild(); widgets.UpdateLayout(); Place(); }));
         Timer(1, Tick); Timer(900, () => { var _ = Weather(); }); Timer(10, () => { if (!Wall.Busy) { if (WallKey() != wallKey) WallpaperChanged(); else if (testFile == null && !Solo.FullScreen && !WinKey.FullScreen() && Wall.NeedsMatch(dark)) MatchWall(); } if (testFile == null) Folders.Check(P); Place(); Veil.Check(); if (testFile == null) Settle(); });

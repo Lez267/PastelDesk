@@ -3,7 +3,7 @@
 <p align="center">Widgets, barra y fondos para el escritorio de Windows.</p>
 <p align="center"><a href="../../releases/latest"><img src="docs/descargar.svg" alt="Descargar para Windows"></a></p>
 <p align="center">
-  <a href="../../releases/latest"><img src="docs/version.svg" alt="Versión 1.2.0"></a>&nbsp;
+  <a href="../../releases/latest"><img src="docs/version.svg" alt="Versión 1.3.0"></a>&nbsp;
   <a href="LICENSE"><img src="docs/licencia.svg" alt="Licencia GPL-3.0"></a>
 </p>
 <p align="center"><a href="#funciones">Funciones</a> · <a href="#instalar">Instalar</a> · <a href="#compilar">Compilar</a> · <a href="#privacidad">Privacidad</a></p>
@@ -53,6 +53,8 @@ El instalador no tiene firma digital, así que Windows puede mostrar el aviso "W
 
 **Requisitos:** Windows de 64 bits, versión 10 (1809) o posterior, y 300 MB libres. Solo se ha probado en Windows 11.
 
+Cuando sale una versión nueva, PastelDesk avisa y se actualiza con un botón. Antes de instalarla comprueba que la descarga sea la publicada.
+
 Para quitarlo: Configuración → Aplicaciones → PastelDesk → Desinstalar.
 
 ## Compilar
@@ -76,7 +78,10 @@ El primero crea `PastelDesk.exe`; el segundo, `instalador\PastelDesk-Instalador.
 
 PastelDesk no tiene cuentas, anuncios ni estadísticas de uso. Tus notas y ajustes se guardan en tu PC. Las contraseñas de Wi-Fi las guarda Windows.
 
-Solo se conecta a internet para el clima: si eliges una ciudad, envía a [Open-Meteo](https://open-meteo.com/) la búsqueda y las coordenadas.
+Solo se conecta a internet para dos cosas:
+
+- **Clima:** si eliges una ciudad, envía a [Open-Meteo](https://open-meteo.com/) la búsqueda y las coordenadas.
+- **Versión nueva:** pregunta a GitHub una vez al día cuál es la última. Se apaga en Personalizar → Ajustes.
 
 ## Limitaciones
 
