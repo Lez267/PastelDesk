@@ -3,6 +3,7 @@
 ## 1.3.0
 
 - Las apps de la barra se ordenan arrastrándolas.
+- Vista previa de las ventanas al dejar el mouse sobre una app de la barra.
 
 ## 1.2.0
 

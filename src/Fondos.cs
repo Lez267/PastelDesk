@@ -233,7 +233,7 @@ class WallPanel : Pop
         foreach (var r in new[] { new { n = "2K", w = 2560 }, new { n = "4K", w = 3840 }, new { n = "5K", w = 5120 }, new { n = "8K", w = 7680 } }) { var r1 = r; if (r.w > s.Width) sizes.Children.Add(Chip(r.n + " (" + r.w + " x " + (int)Math.Round((double)r.w * s.Height / s.Width) + ")", res == r.w, () => Resize(r1.w))); }
         foreach (FrameworkElement x in sizes.Children) x.Margin = new Thickness(8, 0, 0, 8);
         var boot = Section("Inicio de Windows", "Para que tu escritorio ya esté listo al encender la PC.", Line("Abrir PastelDesk al iniciar Windows", Boot.On, async on => { bool ok = await Boot.Set(on); Say(!ok ? "Windows no dejó cambiarlo." : on ? "Se abrirá solo al encender la PC." : "Ya no se abrirá solo."); }));
-        PaintState(); return App.Col(boot, move, Section("Tamaño de la imagen", "La de tu pantalla es la más nítida en esta PC. Una mayor sirve si vas a conectar un monitor 4K; pesa más y tarda más en crearse.", sizes));
+        var peek = Section("Barra", "Al dejar el mouse sobre una app abierta se ven sus ventanas; ahí las abres o las cierras.", Line("Vista previa de las ventanas", Peeks.On, on => Config.Set("vistas", on ? "1" : "0"))); PaintState(); return App.Col(boot, peek, move, Section("Tamaño de la imagen", "La de tu pantalla es la más nítida en esta PC. Una mayor sirve si vas a conectar un monitor 4K; pesa más y tarda más en crearse.", sizes));
     }
     async void Resize(int w)
     {

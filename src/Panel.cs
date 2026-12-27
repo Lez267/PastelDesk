@@ -282,7 +282,7 @@ class OpenWindow
     [ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IPropertyStore { [PreserveSig] int GetCount(out uint n); [PreserveSig] int GetAt(uint i, out PROPERTYKEY k); [PreserveSig] int GetValue(ref PROPERTYKEY k, out PROPVARIANT v); }
 
-    public IntPtr Handle; public string Title, Aumid = "", Exe = ""; uint pid;
+    static int count; public readonly int Born = ++count; public IntPtr Handle; public string Title, Aumid = "", Exe = ""; uint pid;
     static Dictionary<IntPtr, OpenWindow> seen = new Dictionary<IntPtr, OpenWindow>(); static readonly Dictionary<string, AppEntry> loose = new Dictionary<string, AppEntry>(StringComparer.OrdinalIgnoreCase);
     static readonly uint Me = (uint)Process.GetCurrentProcess().Id;
     // Una ventana minimizada puede seguir contando como activa para Windows; aquí no, para que otro clic la vuelva a abrir
