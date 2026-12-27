@@ -418,7 +418,7 @@ partial class App
     {
         var logo = new Shape { Width = 24, Height = 24, Fill = P.OnAcc, Data = Geometry.Parse("M4,0 H6.4 A4,4 0 0 1 10.4,4 V6.4 A4,4 0 0 1 6.4,10.4 H4 A4,4 0 0 1 0,6.4 V4 A4,4 0 0 1 4,0 Z M18.8,0 A5.2,5.2 0 1 1 18.7,0 Z M4,13.6 H6.4 A4,4 0 0 1 10.4,17.6 V20 A4,4 0 0 1 6.4,24 H4 A4,4 0 0 1 0,20 V17.6 A4,4 0 0 1 4,13.6 Z M17.6,13.6 H20 A4,4 0 0 1 24,17.6 V20 A4,4 0 0 1 20,24 H17.6 A4,4 0 0 1 13.6,20 V17.6 A4,4 0 0 1 17.6,13.6 Z"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var start = Clickable(Card(48, 48, 16, P.Acc, logo), "Inicio", ToggleStart);
-        dockApps = new Stack { Orientation = Orientation.Horizontal }; dockKey = null;
+        dockApps = new Stack { Orientation = Orientation.Horizontal }; dockKey = null; lifted = null;
         tNet = new Border { Tag = netNow, Child = Glyph.Net(netNow, P.Ink) }; tVol = new Border { Tag = volNow + "", Child = Glyph.Volume(volNow, P.Ink) }; battery = new BatteryIcon(P); tBatIcon = new Border { Child = battery.Root }; tBatPct = T("", 12, P.Ink, FontWeights.SemiBold);
         var tray = Clickable(new Border { Height = 48, CornerRadius = new CornerRadius(16), Background = P.Prim, Padding = new Thickness(14, 0, 14, 0), Child = Row(tNet, M(tVol, 10, 0, 10, 0), tBatIcon, M(tBatPct, 7, 0, 0, 0)) }, "Volumen, brillo, Wi-Fi y más", ToggleQuick, 1.03);
         tClock = T("", 14, P.Ink, FontWeights.SemiBold); tDay = T("", 12, P.Sub, FontWeights.Normal); var cl = Col(tClock, tDay); cl.VerticalAlignment = VerticalAlignment.Center;
@@ -437,7 +437,7 @@ partial class App
     class DockItem { public AppEntry App; public bool Pinned; public List<OpenWindow> Wins = new List<OpenWindow>(); public bool Front; }
     void UpdateDock()
     {
-        if (demo || startMenu == null || dockApps == null) return;
+        if (demo || startMenu == null || dockApps == null || lifted != null) return;
         var apps = startMenu.Apps; var items = new List<DockItem>();
         foreach (var id in DockPins()) { var a = apps.FirstOrDefault(x => x.Id == id); if (a != null) items.Add(new DockItem { App = a, Pinned = true }); }
         IntPtr front = OpenWindow.Foreground();
@@ -447,10 +447,10 @@ partial class App
             if (it == null) items.Add(it = new DockItem { App = a });
             it.Wins.Add(w); if (w.Handle == front) it.Front = true;
         }
-        int max = Math.Max(4, (int)((Area.Width - 460) / 52)); items = items.Take(max).ToList();
-        string key = string.Join("|", items.Select(i => i.App.Id + i.App.Name + (i.Wins.Count > 0 ? "+" : "") + (i.Front ? "*" : "") + (i.Wins.Count > 1 ? "2" : "")).ToArray());
+        int max = Math.Max(4, (int)((Area.Width - 460) / Slot)); items = InOrder(items).Take(max).ToList();
+        string key = DockKey(items);
         if (key == dockKey) return;
-        dockKey = key; dockApps.Children.Clear();
+        dockKey = key; dockShown = items; dockApps.Children.Clear();
         var next = new Dictionary<string, double>(); bool firstTime = had.Count == 0;
         foreach (var i in items)
         {
@@ -468,7 +468,7 @@ partial class App
         var dot = new Border { Width = i.Front ? 18 : i.Wins.Count > 1 ? 10 : 5, Height = 4, CornerRadius = new CornerRadius(2), Background = i.Front ? P.Acc : P.Sub, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 3), Visibility = i.Wins.Count > 0 ? Visibility.Visible : Visibility.Hidden };
         var g = new Grid { Width = 48, Height = 48, Background = Brushes.Transparent, Margin = new Thickness(2, 0, 2, 0) }; g.Children.Add(img); g.Children.Add(dot);
         Clickable(g, i.App.Name, () => { Motion.Jump(img); DockClick(i); }, 1.1);
-        g.MouseEnter += (s, e) => Motion.Go(Motion.Move(img), TranslateTransform.YProperty, -5, 460, Motion.Bouncy); g.MouseLeave += (s, e) => Motion.Go(Motion.Move(img), TranslateTransform.YProperty, 0, 420, Motion.Soft);
+        Draggable(g); g.MouseEnter += (s, e) => Motion.Go(Motion.Move(img), TranslateTransform.YProperty, -5, 460, Motion.Bouncy); g.MouseLeave += (s, e) => Motion.Go(Motion.Move(img), TranslateTransform.YProperty, 0, 420, Motion.Soft);
         var m = new ContextMenu(); m.Items.Add(new MenuItem());
         m.Opened += (s, e) =>
         {

@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.3.0
+
+- Las apps de la barra se ordenan arrastrándolas.
+
 ## 1.2.0
 
 - Fijar una app en la barra desde el menú Inicio, también al buscarla.
