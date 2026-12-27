@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.1.1
+
+- Corregido: los botones de la barra ya cierran su panel, también la flechita de apps en segundo plano.
+- Corregido: en sonido espacial solo salen los formatos que se pueden usar.
+
 ## 1.1.0
 
 - Panel rápido con dos páginas de botones, redes Wi-Fi y aparatos Bluetooth.

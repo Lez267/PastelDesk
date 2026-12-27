@@ -3,7 +3,7 @@
 <p align="center">Widgets, barra y fondos para el escritorio de Windows.</p>
 <p align="center"><a href="../../releases/latest"><img src="docs/descargar.svg" alt="Descargar para Windows"></a></p>
 <p align="center">
-  <a href="../../releases/latest"><img src="docs/version.svg" alt="Versión 1.1.0"></a>&nbsp;
+  <a href="../../releases/latest"><img src="docs/version.svg" alt="Versión 1.1.1"></a>&nbsp;
   <a href="LICENSE"><img src="docs/licencia.svg" alt="Licencia GPL-3.0"></a>
 </p>
 <p align="center"><a href="#funciones">Funciones</a> · <a href="#instalar">Instalar</a> · <a href="#compilar">Compilar</a> · <a href="#privacidad">Privacidad</a></p>

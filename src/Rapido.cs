@@ -253,7 +253,7 @@ class SoundPage : QuickPage
         foreach (var o0 in st.Outs) { var o = o0; list.Children.Add(Item(App.Icon(Glyph(o), 18, P.Ink), o.Name, null, o.Now, o.Now ? App.Icon(0xE73E, 14, P.Acc) : null, () => { if (!o.Now) Act(() => global::Back.Run(() => Sound.Use(o.Id)), "Windows no dejó cambiar la salida."); })); }
         if (st.Spatial.Count > 0)
         {
-            list.Children.Add(Head("Sonido espacial")); foreach (var f0 in new[] { "" }.Concat(st.Spatial)) { string f = f0; bool on = f == st.SpatialNow; string n = f == "" ? "Apagado" : Sound.SpatialName(f); list.Children.Add(Item(App.Icon(f == "" ? 0xE711 : 0xF61F, f == "" ? 14 : 17, P.Ink), n, null, on, on ? App.Icon(0xE73E, 14, P.Acc) : null, () => { if (!on) Act(() => Sound.SetSpatial(f), n.StartsWith("Dolby") ? "Dolby Atmos necesita la app Dolby Access." : n.StartsWith("DTS") ? "DTS necesita la app DTS Sound Unbound." : "Windows no dejó cambiar el sonido espacial."); })); }
+            list.Children.Add(Head("Sonido espacial")); foreach (var f0 in new[] { "" }.Concat(st.Spatial)) { string f = f0; bool on = f == st.SpatialNow; string n = f == "" ? "Apagado" : Sound.SpatialName(f); list.Children.Add(Item(App.Icon(f == "" ? 0xE711 : 0xF61F, f == "" ? 14 : 17, P.Ink), n, null, on, on ? App.Icon(0xE73E, 14, P.Acc) : null, () => { if (!on) Act(() => Sound.SetSpatial(f), n.StartsWith("Dolby") || n.StartsWith("DTS") ? n + " no se pudo poner. Ábrelo en su app para activarlo." : "Windows no dejó cambiar el sonido espacial."); })); }
         }
         list.Children.Add(Head("Volumen de cada app")); if (st.Apps.Count == 0) list.Children.Add(Note("Aquí aparecen las apps cuando suenan.")); syncing = true; foreach (var a in st.Apps) list.Children.Add(Mixer(a)); syncing = false;
     }
