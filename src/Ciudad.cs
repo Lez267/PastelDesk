@@ -76,5 +76,6 @@ static class Glyph
         return kind == "wifi" ? Draw(Side, b, Waves, "M12,16.8 A1.1,1.1 0 1 1 11.9,16.8 Z", Thin) : Draw(Side, b, "M4.5,4 L19.5,20 M3,9.6 A12.8,12.8 0 0 1 6.4,7.2 M12,6.2 A12.8,12.8 0 0 1 21,9.6", "M12,16.8 A1.1,1.1 0 1 1 11.9,16.8 Z", Thin);
     }
     public static FrameworkElement Volume(int level, Brush b) { string box = "M2.8,9.4 H6.6 L11.6,5 V19 L6.6,14.6 H2.8 Z "; return Draw(Side, b, box + (level == 0 ? "M16.6,9.6 L21.2,14.4 M21.2,9.6 L16.6,14.4" : level == 1 ? "M16.2,9.6 A4,4 0 0 1 16.2,14.4" : "M16.2,9.6 A4,4 0 0 1 16.2,14.4 M18.6,6.4 A8,8 0 0 1 18.6,17.6"), null, Thin); }
+    public static FrameworkElement Drop(double size, Brush b) { return Draw(size, b, null, "M12,3.4 C15.8,8.4 18,11.4 18,14.6 A6,6 0 0 1 6,14.6 C6,11.4 8.2,8.4 12,3.4 Z", 0); }
     public static FrameworkElement Pin(double size, Brush b) { return Draw(size, b, "M12,21 C7.2,15.8 5.2,12.8 5.2,9.6 A6.8,6.8 0 0 1 18.8,9.6 C18.8,12.8 16.8,15.8 12,21 Z", "M12,8 A1.7,1.7 0 1 1 11.9,8 Z", 2.1); }
 }

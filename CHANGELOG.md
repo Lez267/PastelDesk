@@ -4,6 +4,7 @@
 
 - Las apps de la barra se ordenan arrastrándolas.
 - Vista previa de las ventanas al dejar el mouse sobre una app de la barra.
+- Clima por horas y de los próximos días al hacer clic en su widget.
 
 ## 1.2.0
 
