@@ -115,7 +115,7 @@ partial class App
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(wpf.Dispatcher));   // clima y música regresan siempre al hilo de la ventana
         dark = Config.Get("oscuro", "0") == "1"; LoadPalette();
         widgets = MakeWindow(); bar = MakeWindow();
-        startMenu = new StartMenu(this, testFile != null); quick = new QuickPanel(this, testFile != null); walls = new WallPanel(this, testFile != null); notices = new NoticePanel(this, testFile != null); city = new CityPanel(this, testFile != null); Agenda.Load(); agenda = new AgendaPanel(this, testFile != null); more = new TrayPanel(this, testFile != null); Tray.Changed += () => wpf.Dispatcher.BeginInvoke(new Action(() => { more.Fill(); ShowMore(); }));
+        startMenu = new StartMenu(this, testFile != null); quick = new QuickPanel(this, testFile != null); walls = new WallPanel(this, testFile != null); notices = new NoticePanel(this, testFile != null); city = new CityPanel(this, testFile != null); Agenda.Load(); agenda = new AgendaPanel(this, testFile != null); more = new TrayPanel(this, testFile != null); peeks = new Peeks(this); Tray.Changed += () => wpf.Dispatcher.BeginInvoke(new Action(() => { more.Fill(); ShowMore(); }));
         Rebuild();
         widgets.SourceInitialized += (s, e) => Pin(widgets, () => false);
         bar.SourceInitialized += (s, e) => { Pin(bar, () => OnTop); HwndSource.FromHwnd(new WindowInteropHelper(bar).Handle).AddHook((IntPtr h, int msg, IntPtr wp, IntPtr lp, ref bool done) => { Solo.Message(msg); return IntPtr.Zero; }); };
@@ -171,7 +171,7 @@ partial class App
     }
     void BarOut(Action done)
     {
-        int my = ++slide; down = true; var e = (FrameworkElement)bar.Content; var m = Motion.Move(e); e.CacheMode = new BitmapCache(Motion.Dpi(e)); Motion.Go(e, UIElement.OpacityProperty, 0, 90, null, 130);
+        peeks.Hide(); int my = ++slide; down = true; var e = (FrameworkElement)bar.Content; var m = Motion.Move(e); e.CacheMode = new BitmapCache(Motion.Dpi(e)); Motion.Go(e, UIElement.OpacityProperty, 0, 90, null, 130);
         Motion.Go(m, TranslateTransform.YProperty, Below, 220, Motion.In, 0, null, () => { if (my != slide) return; Park(); done(); });
     }
     void BarIn()
@@ -194,7 +194,7 @@ partial class App
     internal void PanelClosed() { if (peek && !leaving) widgets.Dispatcher.BeginInvoke(new Action(() => { if (peek && !leaving && !AnyOpen && !bar.IsMouseOver) Peek(false); })); }
     void Peek(bool on)
     {
-        if (on == (peek && !leaving)) return; if (peekWatch == null) { peekWatch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) }; peekWatch.Tick += (s, e) => { if (AnyOpen) { Beside(); peekIdle = 0; return; } if (!Full) { Peek(false); return; } peekIdle = bar.IsMouseOver ? 0 : peekIdle + 1; if (peekIdle > 6) Peek(false); }; }
+        if (on == (peek && !leaving)) return; if (peekWatch == null) { peekWatch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) }; peekWatch.Tick += (s, e) => { if (AnyOpen || peeks.IsOpen) { Beside(); peekIdle = 0; return; } if (!Full) { Peek(false); return; } peekIdle = bar.IsMouseOver ? 0 : peekIdle + 1; if (peekIdle > 6) Peek(false); }; }
         if (on) { peek = true; leaving = false; peekIdle = 0; peekWatch.Start(); if (tab != null) tab.Hide(); BarIn(); return; }
         peekWatch.Stop(); if (!BarHidden && !Full) { peek = leaving = false; ApplyTop(); return; }   // ya no hay pantalla completa: se queda
         leaving = true; BarOut(() => { peek = leaving = false; if (BarHidden) { Gone(); ShowTab(true); } else { ApplyTop(); Rest(); } });
@@ -230,7 +230,7 @@ partial class App
     async Task SetToasts(bool on) { if (!on) { osd.Stop(); toasts.Stop(); Veil.Stop(); return; } if (Veil.On || !await toasts.Start()) return; osd.Start(); Veil.Start(); }
     static bool UseWinKey { get { return Config.Get("teclaWindows", "1") == "1"; } }
     void ToggleStart() { widgets.Dispatcher.BeginInvoke(new Action(() => { CloseOthers(startMenu); startMenu.Toggle(); })); }
-    void CloseOthers(Pop keep) { foreach (var p in new Pop[] { startMenu, quick, walls, notices, city, agenda, more }) if (p != keep) p.Hide(); }
+    void CloseOthers(Pop keep) { peeks.Hide(); foreach (var p in new Pop[] { startMenu, quick, walls, notices, city, agenda, more }) if (p != keep) p.Hide(); }
     void ToggleNotices() { CloseOthers(notices); toasts.Clear(); Badge(0); notices.Toggle(); }
     internal void Badge(int n) { if (badge != null) { bool on = n > 0; if (on != (badge.Tag != null)) { badge.Tag = on ? "si" : null; Motion.Go(badge.RenderTransform, ScaleTransform.ScaleXProperty, on ? 1 : 0, on ? 480 : 160, on ? Motion.Bouncy : Motion.In); Motion.Go(badge.RenderTransform, ScaleTransform.ScaleYProperty, on ? 1 : 0, on ? 480 : 160, on ? Motion.Bouncy : Motion.In); } } }
     internal AppEntry FindApp(string aumid) { return string.IsNullOrEmpty(aumid) ? null : startMenu.Apps.FirstOrDefault(a => string.Equals(a.Id, aumid, StringComparison.OrdinalIgnoreCase)); }
@@ -311,6 +311,7 @@ partial class App
     }
     void Rebuild(bool animate = false)
     {
+        peeks.Hide();
         // El color nuevo crece desde el botón que se tocó, y pasa por la barra y los widgets
         var from = animate && quick.IsOpen && quick.DarkTile != null && quick.DarkTile.IsVisible ? quick.DarkTile.PointToScreen(new Point(40, 37)) : bar.IsVisible ? bar.PointToScreen(new Point(bar.ActualWidth / 2, 20)) : new Point();
         Func<Window, Point> at = animate ? new Func<Window, Point>(w => w.PointFromScreen(from)) : null;
@@ -449,7 +450,7 @@ partial class App
         }
         int max = Math.Max(4, (int)((Area.Width - 460) / Slot)); items = InOrder(items).Take(max).ToList();
         string key = DockKey(items);
-        if (key == dockKey) return;
+        if (key == dockKey) { for (int j = 0; j < items.Count; j++) dockShown[j].Wins = items[j].Wins; return; }   // mismos iconos, pero puede haber más ventanas
         dockKey = key; dockShown = items; dockApps.Children.Clear();
         var next = new Dictionary<string, double>(); bool firstTime = had.Count == 0;
         foreach (var i in items)
@@ -468,7 +469,7 @@ partial class App
         var dot = new Border { Width = i.Front ? 18 : i.Wins.Count > 1 ? 10 : 5, Height = 4, CornerRadius = new CornerRadius(2), Background = i.Front ? P.Acc : P.Sub, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 3), Visibility = i.Wins.Count > 0 ? Visibility.Visible : Visibility.Hidden };
         var g = new Grid { Width = 48, Height = 48, Background = Brushes.Transparent, Margin = new Thickness(2, 0, 2, 0) }; g.Children.Add(img); g.Children.Add(dot);
         Clickable(g, i.App.Name, () => { Motion.Jump(img); DockClick(i); }, 1.1);
-        Draggable(g); g.MouseEnter += (s, e) => Motion.Go(Motion.Move(img), TranslateTransform.YProperty, -5, 460, Motion.Bouncy); g.MouseLeave += (s, e) => Motion.Go(Motion.Move(img), TranslateTransform.YProperty, 0, 420, Motion.Soft);
+        Draggable(g); g.MouseEnter += (s, e) => peeks.Over(g, i.App); g.PreviewMouseDown += (s, e) => peeks.Quiet(g); g.ToolTipOpening += (s, e) => e.Handled = i.Wins.Count > 0 && Peeks.On; g.MouseEnter += (s, e) => Motion.Go(Motion.Move(img), TranslateTransform.YProperty, -5, 460, Motion.Bouncy); g.MouseLeave += (s, e) => Motion.Go(Motion.Move(img), TranslateTransform.YProperty, 0, 420, Motion.Soft);
         var m = new ContextMenu(); m.Items.Add(new MenuItem());
         m.Opened += (s, e) =>
         {
@@ -481,6 +482,9 @@ partial class App
         };
         g.ContextMenu = m; return g;
     }
+    // Lo que necesita la vista previa de las ventanas
+    Peeks peeks; internal bool Busy { get { return AnyOpen || lifted != null || dockApps.Children.OfType<FrameworkElement>().Any(e => e.ContextMenu != null && e.ContextMenu.IsOpen); } } internal void RefreshDock() { UpdateDock(); }
+    internal List<OpenWindow> WindowsOf(AppEntry a) { var i = dockShown.FirstOrDefault(x => x.App == a); return i != null ? i.Wins : new List<OpenWindow>(); }
     void DockClick(DockItem i)
     {
         CloseOthers(null);
