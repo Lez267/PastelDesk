@@ -105,10 +105,16 @@ abstract class Pop
     public void Toggle() { if (IsOpen) Hide(); else Show(); }
     public void Hide()
     {
-        if (!open) return; open = false; if (watch != null) watch.Stop(); Closed(); int my = ++turn;
+        if (!open) return; open = false; if (watch != null) watch.Stop(); Closed(); app.PanelClosed(); int my = ++turn;
         if (test || !Motion.On) { w.Hide(); return; }
-        var g = (FrameworkElement)w.Content; var s = Size(g); g.CacheMode = new BitmapCache(Motion.Dpi(g)); Motion.Go(s, ScaleTransform.ScaleXProperty, .95, 150, Motion.In); Motion.Go(s, ScaleTransform.ScaleYProperty, .95, 150, Motion.In); Motion.Go(Motion.Move(g), TranslateTransform.YProperty, 16, 150, Motion.In);
+        var g = (FrameworkElement)w.Content; var s = Size(g); g.CacheMode = new BitmapCache(Motion.Dpi(g)); if (App.Peeking) { Together(g, s, false, () => { if (my == turn) w.Hide(); }); return; } Motion.Go(s, ScaleTransform.ScaleXProperty, .95, 150, Motion.In); Motion.Go(s, ScaleTransform.ScaleYProperty, .95, 150, Motion.In); Motion.Go(Motion.Move(g), TranslateTransform.YProperty, 16, 150, Motion.In);
         Motion.Go(g, UIElement.OpacityProperty, 0, 130, Motion.In, 20, null, () => { if (my == turn) w.Hide(); });
+    }
+    // En pantalla completa se mueve igual que la barra, como si fueran una sola pieza
+    static void Together(FrameworkElement g, ScaleTransform s, bool on, Action done)
+    {
+        g.RenderTransformOrigin = new Point(.5, 1); foreach (var p in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty }) Motion.Go(s, p, on ? 1 : .97, on ? 460 : 220, on ? Motion.Out : Motion.In);
+        Motion.Go(g, UIElement.OpacityProperty, on ? 1 : 0, on ? 120 : 110, on ? Motion.Out : null, on ? 0 : 110); Motion.Go(Motion.Move(g), TranslateTransform.YProperty, on ? 0 : 60, on ? 460 : 220, on ? Motion.Out : Motion.In, 0, null, done);
     }
     static ScaleTransform Size(FrameworkElement g) { Motion.Move(g); var tg = (TransformGroup)g.RenderTransform; var s = tg.Children.OfType<ScaleTransform>().FirstOrDefault(); if (s == null) { s = new ScaleTransform(1, 1); tg.Children.Insert(0, s); } return s; }
     public void Move() { if (IsOpen) Place(); }
@@ -139,10 +145,10 @@ abstract class Pop
             Hook(); w.PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape && !e.Handled) { Hide(); e.Handled = true; } };
             Build(null);
         }
-        Renew(); turn++; open = true; Opening(); var g = (FrameworkElement)w.Content; if (!test && Motion.On) { g.BeginAnimation(UIElement.OpacityProperty, null); g.Opacity = 0; }
+        Renew(); turn++; open = true; Opening(); var g = (FrameworkElement)w.Content; bool back = w.IsVisible; if (!test && Motion.On && !back) { g.BeginAnimation(UIElement.OpacityProperty, null); g.Opacity = 0; }
         Place(); w.Show(); w.UpdateLayout(); Place(); if (test) w.Left = -20000; shownAt = DateTime.Now;
         if (test) return;
-        Animate(g); Activate(); Opened();
+        Animate(g, back); Activate(); Opened();
         if (watch == null)
         {
             watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
@@ -151,10 +157,12 @@ abstract class Pop
         watch.Start();
     }
     // Crece desde la barra con un resorte, o sus piezas entran en cascada
-    void Animate(FrameworkElement g)
+    void Animate(FrameworkElement g, bool back)
     {
         if (!Motion.On) { g.Opacity = 1; return; }
-        var s = Size(g); var parts = Parts(); Motion.Go(g, UIElement.OpacityProperty, 1, 150, Motion.Out, 0, 0); g.CacheMode = null;
+        var s = Size(g); if (back) { int at = turn; Motion.Go(g, UIElement.OpacityProperty, 1, 120, Motion.Out); Motion.Go(s, ScaleTransform.ScaleXProperty, 1, 300, Motion.Out); Motion.Go(s, ScaleTransform.ScaleYProperty, 1, 300, Motion.Out); Motion.Go(Motion.Move(g), TranslateTransform.YProperty, 0, 300, Motion.Out, 0, null, () => { if (at == turn) g.CacheMode = null; }); return; }   // se abrió otra vez mientras se cerraba: sigue desde donde iba
+        var parts = Parts(); if (App.Peeking && parts == null) { int at = turn; foreach (var p in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty }) { s.BeginAnimation(p, null); s.SetValue(p, .97); } var y = Motion.Move(g); y.BeginAnimation(TranslateTransform.YProperty, null); y.Y = 60; g.CacheMode = new BitmapCache(Motion.Dpi(g)); Together(g, s, true, () => { if (at == turn) g.CacheMode = null; }); return; }
+        Motion.Go(g, UIElement.OpacityProperty, 1, 150, Motion.Out, 0, 0); g.CacheMode = null;
         if (parts != null) { foreach (var p in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty }) { s.BeginAnimation(p, null); s.SetValue(p, 1.0); } var m = Motion.Move(g); m.BeginAnimation(TranslateTransform.YProperty, null); m.Y = 0; Motion.Cascade(parts, 0, 44, 20, 0); return; }
         g.RenderTransformOrigin = Origin; g.CacheMode = new BitmapCache(Motion.Dpi(g)); int my = turn;   // se mueve como una sola imagen: alcanza la tasa de la pantalla
         Motion.Go(s, ScaleTransform.ScaleXProperty, 1, 560, Motion.Soft, 0, .86); Motion.Go(s, ScaleTransform.ScaleYProperty, 1, 560, Motion.Soft, 0, .82); Motion.Go(Motion.Move(g), TranslateTransform.YProperty, 0, 560, Motion.Soft, 0, 46, () => { if (my == turn) g.CacheMode = null; });

@@ -18,7 +18,7 @@
 
 - **Widgets:** reloj, clima, estado de la PC, calendario, notas con recordatorio y música.
 - **Barra flotante:** apps abiertas, apps en segundo plano, volumen, batería y notificaciones. Se esconde en juegos y pantalla completa.
-- **Panel rápido:** redes Wi-Fi, aparatos Bluetooth, salida de sonido y volumen de cada app.
+- **Panel rápido:** redes Wi-Fi, aparatos Bluetooth, salida de sonido, volumen de cada app y ahorro de energía.
 - **Menú Inicio:** busca apps y ajustes de Windows. Se puede abrir con la tecla Windows.
 - **Fondos:** 9 diseños en cualquier color, para modo claro y oscuro, fijos o animados, hasta 4K.
 - **Carpetas:** 6 diseños de icono que combinan con tu tema.

@@ -16,7 +16,7 @@ using RS = global::Windows.Devices.Radios.RadioState;
 class QuickPanel : Pop
 {
     const double W = 388, Rows = 164, Step = 176, Dots = 18;
-    Border mediaBox, art, wifi, blue, dark, plane, spot; Grid artHost, host; TextBlock title, artist, play, vIcon, vPct, bPct, bat; Slider vol, bri; FrameworkElement briRow, home; bool syncing; ImageSource shown; string shownApp; bool artInit; int brightness = -2;
+    Border mediaBox, art, wifi, blue, dark, plane, spot, power; Grid artHost, host; TextBlock title, artist, play, vIcon, vPct, bPct, bat; Slider vol, bri; FrameworkElement briRow, home; bool syncing; ImageSource shown; string shownApp; bool artInit; int brightness = -2;
     readonly List<Radios.Radio> radios = new List<Radios.Radio>(); QuickPage page; string wifiName = "", blueName = ""; bool? spotOn; DispatcherTimer beat; int beats;
     public QuickPanel(App a, bool t) : base(a, t) { }
     protected override string Title { get { return "Panel rápido de PastelDesk"; } }
@@ -38,7 +38,8 @@ class QuickPanel : Pop
         // Botones
         wifi = Toggle(0xE701, "Wi-Fi", "Prender o apagar el Wi-Fi", () => Flip(Radios.RadioKind.WiFi, "ms-settings:network-wifi"), "Ver las redes Wi-Fi", () => Open(new WifiPage())); blue = Toggle(0xE702, "Bluetooth", "Prender o apagar el Bluetooth", () => Flip(Radios.RadioKind.Bluetooth, "ms-settings:bluetooth"), "Ver los aparatos Bluetooth", () => Open(new BluePage()));
         plane = Toggle(0xE709, "Modo avión", null, Plane); dark = Toggle(0xE708, "Modo oscuro", null, app.ToggleDark); spot = Toggle(0xE88A, "Zona móvil", "Compartir el internet de esta PC", Spot);
-        Fill(0, wifi, blue, plane, dark, Toggle(0xF08C, "Luz nocturna", null, () => Go("ms-settings:nightlight")), Toggle(0xE7A8, "Recortar", null, () => Go("ms-screenclip:")));
+        power = Toggle(0xE867, App.HasBattery ? "Batería" : "Energía", "Ver la batería y el ahorro de energía", () => Open(new PowerPage()), "Ver la batería y el ahorro de energía", () => Open(new PowerPage()));
+        Fill(0, wifi, blue, plane, dark, Toggle(0xF08C, "Luz nocturna", null, () => Go("ms-settings:nightlight")), power);
         Fill(1, Toggle(0xE7F0, "Subtítulos", "Subtítulos en vivo de lo que suena", () => Press(0x5B, 0x11, 0x4C)), spot, Toggle(0xE72D, "Compartir", "Compartir con aparatos cercanos", () => Go("ms-settings:crossdevice")), Toggle(0xEC15, "Transmitir", "Mandar la imagen a una tele o pantalla inalámbrica", () => Press(0x5B, 0x4B)), Toggle(0xEBC6, "Proyectar", "Duplicar o extender la pantalla", () => Press(0x5B, 0x50)), Toggle(0xE776, "Accesibilidad", null, () => Go("ms-settings:easeofaccess")));
         Paint(dark, app.IsDark);
         // Brillo y volumen
@@ -49,11 +50,11 @@ class QuickPanel : Pop
         var mute = App.Clickable(new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(12), Background = Brushes.Transparent, Child = vIcon }, "Silenciar o activar el sonido", () => { float v; bool m; if (Audio.Get(out v, out m)) { Audio.Mute(!m); Sync(); } });
         briRow = Line(new Border { Width = 40, Height = 40, Child = App.Icon(0xE706, 17, P.Ink) }, bri, bPct, null); briRow.Visibility = brightness > 0 ? Visibility.Visible : Visibility.Collapsed;
         // Pie
-        bat = App.L("", 13, P.Sub, FontWeights.SemiBold); var foot = new Grid { Height = 44, Margin = new Thickness(6, 10, 0, 0) };
-        var r = App.Row(App.Btn(40, 0xE771, P.Prim, P.Ink, "Fondos", app.ShowWalls), App.Btn(40, 0xE712, P.Prim, P.Ink, "Más opciones de Windows", () => Press(0x5B, 0x41)), App.Btn(40, 0xE713, P.Prim, P.Ink, "Configuración", () => Go("ms-settings:"))); r.HorizontalAlignment = HorizontalAlignment.Right; foot.Children.Add(bat); foot.Children.Add(r);
+        bat = App.L("", 13, P.Sub, FontWeights.SemiBold); bat.MaxWidth = 152; bat.HorizontalAlignment = HorizontalAlignment.Left; var foot = new Grid { Height = 44, Margin = new Thickness(6, 10, 0, 0) };
+        var r = App.Row(App.Btn(40, 0xE7A8, P.Prim, P.Ink, "Recortar la pantalla", () => Go("ms-screenclip:")), App.Btn(40, 0xE771, P.Prim, P.Ink, "Fondos", app.ShowWalls), App.Btn(40, 0xE712, P.Prim, P.Ink, "Más opciones de Windows", () => Press(0x5B, 0x41)), App.Btn(40, 0xE713, P.Prim, P.Ink, "Configuración", () => Go("ms-settings:"))); r.HorizontalAlignment = HorizontalAlignment.Right; foot.Children.Add(bat); foot.Children.Add(r);
         home = App.Col(mediaBox, Pager(), briRow, Line(mute, vol, vPct, App.Btn(34, 0xE9E9, P.Prim, P.Ink, "Salida de sonido y volumen de cada app", () => Open(new SoundPage()))), foot); host = new Open(); host.Children.Add(home);
         if (brightness > 0) { syncing = true; bri.Value = brightness; bPct.Text = brightness + "%"; syncing = false; }   // conserva el brillo al volver a dibujar
-        Sync(true); ShowMedia(app.media.Info); PaintRadios(); PaintSpot(); if (page != null) { home.Visibility = Visibility.Hidden; host.Children.Add(page.Make(this, app, P, Tall)); } return App.M(host, 20, 20, 20, 16);
+        Sync(true); ShowMedia(app.media.Info); PaintRadios(); PaintSpot(); PaintPower(); if (page != null) { home.Visibility = Visibility.Hidden; host.Children.Add(page.Make(this, app, P, Tall)); } return App.M(host, 20, 20, 20, 16);
     }
     const double Wide = 142;
     void Press(params byte[] keys) { Hide(); Native.Keys(keys); }
@@ -79,12 +80,13 @@ class QuickPanel : Pop
         if (wifi == null) return; bool w1 = IsOn(Radios.RadioKind.WiFi), b1 = IsOn(Radios.RadioKind.Bluetooth); Paint(wifi, w1); Paint(blue, b1); Paint(plane, PlaneOn); Label(wifi, w1 && wifiName != "" ? wifiName : "Wi-Fi"); Label(blue, b1 && blueName != "" ? blueName : "Bluetooth"); if (page != null) page.Radio();
     }
     void PaintSpot() { if (spot != null) Paint(spot, spotOn == true); }
+    internal void PaintPower() { if (power != null) Paint(power, Saver.On); }
 
     // Dos páginas de botones, que se pasan con la rueda, el panel táctil o los puntos
-    int at; double turned; DateTime turnedAt = DateTime.MinValue, spun; FrameworkElement strip, up, down; readonly Ellipse[] dots = new Ellipse[2];
+    int at; double turned; DateTime turnedAt = DateTime.MinValue, spun; FrameworkElement strip, up, down; Canvas view; int turns; readonly Ellipse[] dots = new Ellipse[2];
     FrameworkElement Pager()
     {
-        var both = App.Col(tiles[0], tiles[1]); strip = both; var view = new Canvas { Height = Rows, Width = W - 40 - Dots + 8, ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Left }; view.Children.Add(both); var g = new Open { Height = Rows, Margin = new Thickness(-4, 0, 0, 10), Background = Brushes.Transparent };
+        var both = App.Col(tiles[0], tiles[1]); strip = both; view = new Canvas { Height = Rows, Width = W - 40 - Dots + 8, HorizontalAlignment = HorizontalAlignment.Left }; view.Children.Add(both); var g = new Open { Height = Rows, Margin = new Thickness(-4, 0, 0, 10), Background = Brushes.Transparent };
         var side = new StackPanel { Width = Dots, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, -5, 0) }; side.Children.Add(up = Arrow(0xE70E, "Botones anteriores", 0)); for (int i = 0; i < 2; i++) { int n = i; dots[i] = new Ellipse { Width = 8, Height = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; side.Children.Add(App.Clickable(new Border { Width = Dots, Height = 16, Background = Brushes.Transparent, Child = dots[i] }, "Página " + (i + 1), () => Turn(n), 1.2)); } side.Children.Add(down = Arrow(0xE70D, "Más botones", 1));
         g.Children.Add(view); g.Children.Add(side); g.PreviewMouseWheel += (s, e) => { e.Handled = true; var now = DateTime.UtcNow; if ((now - spun).TotalMilliseconds > 220) turned = 0; spun = now; turned += e.Delta; if (Math.Abs(turned) >= 60 && (now - turnedAt).TotalMilliseconds > 380) { turnedAt = now; Turn(turned < 0 ? 1 : 0); turned = 0; } };
         Show(at, false); return g;
@@ -93,7 +95,8 @@ class QuickPanel : Pop
     internal void Turn(int n) { n = Math.Max(0, Math.Min(1, n)); if (n != at) Show(n, true); }
     void Show(int n, bool move)
     {
-        at = n; Motion.Go(Motion.Move(strip), TranslateTransform.YProperty, -n * Step, move ? 560 : 1, Motion.Soft); for (int i = 0; i < 2; i++) { dots[i].Fill = i == n ? P.Acc : P.Sub; dots[i].Opacity = i == n ? 1 : .5; dots[i].Width = dots[i].Height = i == n ? 8 : 6; } up.Visibility = n > 0 ? Visibility.Visible : Visibility.Hidden; down.Visibility = n < 1 ? Visibility.Visible : Visibility.Hidden;
+        at = n; int my = ++turns; Action rest = () => { if (my != turns) return; view.ClipToBounds = false; tiles[1 - n].Visibility = Visibility.Hidden; };   // quieta, solo existe la página a la vista: nada se corta al entrar ni al crecer
+        tiles[0].Visibility = tiles[1].Visibility = Visibility.Visible; view.ClipToBounds = true; Motion.Go(Motion.Move(strip), TranslateTransform.YProperty, -n * Step, move ? 560 : 1, Motion.Soft, 0, null, rest); if (!move) rest(); for (int i = 0; i < 2; i++) { dots[i].Fill = i == n ? P.Acc : P.Sub; dots[i].Opacity = i == n ? 1 : .5; dots[i].Width = dots[i].Height = i == n ? 8 : 6; } up.Visibility = n > 0 ? Visibility.Visible : Visibility.Hidden; down.Visibility = n < 1 ? Visibility.Visible : Visibility.Hidden;
     }
 
     // ---------- Páginas dentro del panel ----------
@@ -156,7 +159,7 @@ class QuickPanel : Pop
         try
         {
             if (page != null) await page.Load(n);
-            else { if (n % 2 == 0) wifiName = await global::Back.Run(() => Wifi.Current()); if (n % 6 == 0) Count(await Blue.Read()); if (n % 4 == 0 && !flipping) { spotOn = await global::Back.Run(() => Hotspot.State()); PaintSpot(); } if (!flipping) PaintRadios(); }
+            else { if (n % 2 == 0) wifiName = await global::Back.Run(() => Wifi.Current()); if (n % 6 == 0) Count(await Blue.Read()); if (n % 4 == 0 && !flipping) { spotOn = await global::Back.Run(() => Hotspot.State()); PaintSpot(); } if (!flipping) PaintRadios(); PaintPower(); }
         }
         catch (Exception) { }
         beating = false;
@@ -301,6 +304,29 @@ class WifiPage : QuickPage
     async void Act(Net n, Func<string> f)
     {
         busy = n.Name; say = null; Fill(); string bad; try { bad = await global::Back.Run(f); } catch (Exception) { bad = "No se pudo conectar."; } busy = null; say = bad; open = bad == null ? null : n.Name; key = null; if (live) { try { await Load(0); } catch (Exception) { } if (bad != null) Fill(); }
+    }
+}
+
+class PowerPage : QuickPage
+{
+    string key, say; public override string Title { get { return App.HasBattery ? "Energía y batería" : "Energía"; } } protected override string MoreText { get { return "Más ajustes de energía"; } } protected override string MoreOpen { get { return "ms-settings:powersleep"; } }
+    static string Time(int s) { int m = s / 60; return m < 60 ? m + " min" : m / 60 + " h" + (m % 60 > 0 ? " " + m % 60 + " min" : ""); }
+    public override Task Load(int beat) { var n = PowerNow.Read(); string k = n.Has + "|" + n.Ac + n.Pct + "|" + n.Left / 60 + Saver.On; if (live && k != key) { key = k; Fill(); } return Task.FromResult(true); }
+    protected override void Fill()
+    {
+        list.Children.Clear(); var n = PowerNow.Read(); bool on = Saver.On;
+        if (n.Has)
+        {
+            string how = n.Ac ? n.Pct >= 100 ? "Cargada" : "Cargando" : n.Left > 60 ? "Quedan unas " + Time(n.Left) : "Usando batería"; if (!n.Ac && n.Left > 60 && n.Left < 3600) how = "Quedan unos " + Time(n.Left);
+            var ic = new BatteryIcon(P); ic.Set(n); ((FrameworkElement)ic.Root).Height = 22; var tx = App.Col(App.L(n.Pct + "%", 24, P.Ink, FontWeights.SemiBold), App.L(how, 13, P.Sub, FontWeights.Normal)); tx.Margin = new Thickness(16, 0, 0, 0); tx.VerticalAlignment = VerticalAlignment.Center; var r = App.Row(ic.Root, tx); r.Margin = new Thickness(18, 0, 0, 0); r.VerticalAlignment = VerticalAlignment.Center;
+            list.Children.Add(new Border { Height = 84, CornerRadius = new CornerRadius(20), Background = P.Prim, Margin = new Thickness(0, 6, 0, 10), Child = r });
+        }
+        var g = new Grid { Margin = new Thickness(0, 6, 0, 0) }; foreach (var x in new[] { new GridLength(48), new GridLength(1, GridUnitType.Star), GridLength.Auto }) g.ColumnDefinitions.Add(new ColumnDefinition { Width = x });
+        var icon = App.Icon(0xE8BE, 19, P.Ink); icon.VerticalAlignment = VerticalAlignment.Center; var what = App.Col(App.L("Ahorro de energía", 14, P.Ink, FontWeights.SemiBold), new TextBlock { Text = n.Has ? "Gasta menos para que la batería dure más." : "Gasta menos electricidad.", FontSize = 12, Foreground = P.Sub, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) }); what.VerticalAlignment = VerticalAlignment.Center;
+        var dot = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 0, 0, 0), RenderTransform = new TranslateTransform() }; var box = new Border { Width = 50, Height = 30, CornerRadius = new CornerRadius(15), Child = dot };
+        Action<bool> paint = go => { box.Background = on ? P.Acc : P.TerMid; dot.Background = on ? P.OnAcc : P.InkT; Motion.Go(dot.RenderTransform, TranslateTransform.XProperty, on ? 20 : 0, go ? 380 : 1, Motion.Soft); }; paint(false);
+        var sw = App.Clickable(box, "Prender o apagar el ahorro de energía", () => { bool want = !on; if (!Saver.Set(want)) { say = "Windows no dejó cambiarlo desde aquí. Abre los ajustes de energía."; Fill(); return; } on = want; say = null; paint(true); var m = PowerNow.Read(); key = m.Has + "|" + m.Ac + m.Pct + "|" + m.Left / 60 + Saver.On; q.PaintPower(); }, 1.04); sw.Margin = new Thickness(10, 0, 8, 0); sw.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(what, 1); Grid.SetColumn(sw, 2); g.Children.Add(icon); g.Children.Add(what); g.Children.Add(sw); list.Children.Add(g);
+        if (say != null) list.Children.Add(Note(say));
     }
 }
 

@@ -6,7 +6,8 @@
 - Salida de sonido, sonido espacial y volumen de cada app.
 - El menú Inicio también busca ajustes de Windows.
 - Opción para fijar los widgets.
-- La tecla Windows abre el menú también en pantalla completa.
+- Página de energía y batería, con el ahorro de energía.
+- La tecla Windows abre el menú también en pantalla completa, y la barra sube y baja junto con él.
 - El panel de segundo plano ya no se cierra con el clic derecho.
 - Corregido: renglones viejos que quedaban pintados al buscar.
 
