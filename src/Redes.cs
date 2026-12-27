@@ -45,7 +45,7 @@ static class Wifi
     public static void Scan() { IntPtr h; Guid g; if (Card(out h, out g)) WlanScan(h, ref g, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero); }
     public static NetState Read()
     {
-        var r = new NetState(); IntPtr h, l; Guid g; if (!Card(out h, out g)) { r.None = true; return r; } int e = WlanGetAvailableNetworkList(h, ref g, 0, IntPtr.Zero, out l); if (e == 5) r.Denied = true; if (e != 0) return r;
+        var r = new NetState(); IntPtr h, l; Guid g; if (!Card(out h, out g)) { r.None = true; return r; } int e = WlanGetAvailableNetworkList(h, ref g, 0, IntPtr.Zero, out l); if (e == 5) r.Denied = true; if (e != 0) { lock (seen) seen.Clear(); return r; }
         try
         {
             var by = new Dictionary<string, Net>(); int c = Marshal.ReadInt32(l);
@@ -55,9 +55,20 @@ static class Wifi
                 if (!by.TryGetValue(name, out n)) by[name] = n = new Net { Name = name, Raw = raw, Safe = Marshal.ReadInt32(p + 608) != 0, Auth = Marshal.ReadInt32(p + 612), Cipher = Marshal.ReadInt32(p + 616) };
                 if (prof != "") n.Profile = prof; n.Signal = Math.Max(n.Signal, Marshal.ReadInt32(p + 604)); n.Now |= (Marshal.ReadInt32(p + 620) & 1) != 0;
             }
-            r.List = by.Values.OrderBy(n => n.Now ? 0 : n.Known ? 1 : 2).ThenByDescending(n => n.Signal / 20).ThenBy(n => n.Name, StringComparer.CurrentCultureIgnoreCase).ToList(); return r;
+            r.List = Keep(by.Values, DateTime.UtcNow); return r;
         }
         finally { WlanFreeMemory(l); }
+    }
+    // Al conectarse, Windows vacía su lista y tarda unos segundos en volver a llenarla. Una red que se acaba de ver sigue en la lista hasta que pase medio minuto sin aparecer
+    static readonly Dictionary<string, KeyValuePair<Net, DateTime>> seen = new Dictionary<string, KeyValuePair<Net, DateTime>>();
+    internal static List<Net> Keep(IEnumerable<Net> now, DateTime t)
+    {
+        lock (seen)
+        {
+            var all = now.ToDictionary(n => n.Name); foreach (var n in all.Values) seen[n.Name] = new KeyValuePair<Net, DateTime>(n, t);
+            foreach (var k in seen.Keys.ToList()) { if (all.ContainsKey(k)) continue; var o = seen[k]; if ((t - o.Value).TotalSeconds > 30) { seen.Remove(k); continue; } var n = o.Key; all[k] = new Net { Name = n.Name, Raw = n.Raw, Profile = n.Profile, Signal = n.Signal, Auth = n.Auth, Cipher = n.Cipher, Safe = n.Safe }; }
+            return all.Values.OrderBy(n => n.Now ? 0 : n.Known ? 1 : 2).ThenByDescending(n => n.Signal / 20).ThenBy(n => n.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
     }
     // Las redes de empresa o escuela piden usuario o certificado: esas se conectan desde Windows
     public static bool Simple(Net n) { return n.Known || !n.Safe || n.Auth == 4 || n.Auth == 7 || n.Auth == 9 || n.Auth == 10; }

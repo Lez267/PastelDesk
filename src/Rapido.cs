@@ -117,6 +117,7 @@ class QuickPanel : Pop
     }
     async Task Reload() { var now = await Media.Wait(Radios.Radio.GetRadiosAsync()); radios.Clear(); radios.AddRange(now); }
     internal bool RadioOn(bool wireless) { return IsOn(wireless ? Radios.RadioKind.WiFi : Radios.RadioKind.Bluetooth); }
+    internal bool RadioOff(bool wireless) { var r = Find(wireless ? Radios.RadioKind.WiFi : Radios.RadioKind.Bluetooth); return r != null && r.State != RS.On; }
     internal void FlipRadio(bool wireless) { Flip(wireless ? Radios.RadioKind.WiFi : Radios.RadioKind.Bluetooth, wireless ? "ms-settings:network-wifi" : "ms-settings:bluetooth"); }
     async void Flip(Radios.RadioKind kind, string settings)
     {
@@ -270,7 +271,7 @@ class WifiPage : QuickPage
     NetState st; string key, open, say, busy; PasswordBox pass; public NetState State { get { return st; } }
     public override string Title { get { return "Wi-Fi"; } } protected override string MoreText { get { return "Más ajustes de Wi-Fi"; } } protected override string MoreOpen { get { return "ms-settings:network-wifi"; } }
     protected override FrameworkElement Corner() { return RadioSwitch(true); } protected override FrameworkElement FootEnd() { return App.Btn(36, 0xE72C, P.Prim, P.Ink, "Volver a buscar", () => global::Back.Run(() => { Wifi.Scan(); return true; })); }
-    public override void Radio() { PaintSwitch(q.RadioOn(true), true); }
+    bool off; public override void Radio() { PaintSwitch(q.RadioOn(true), true); if (off != q.RadioOff(true)) { off = !off; Fill(); } }
     public override async Task Load(int beat)
     {
         if (busy != null) return; bool scan = beat % 10 == 0; var s = await global::Back.Run(() => { if (scan) Wifi.Scan(); return Wifi.Read(); }); if (!live || busy != null) return; st = s; if (pass != null && (pass.IsKeyboardFocused || pass.Password != "")) return;   // no interrumpe a quien está escribiendo
@@ -283,7 +284,7 @@ class WifiPage : QuickPage
         string typed = pass != null ? pass.Password : ""; pass = null; list.Children.Clear(); if (st == null) { list.Children.Add(Note("Buscando redes...")); return; }
         if (st.None) { list.Children.Add(Note("Esta PC no tiene Wi-Fi.")); return; }
         if (st.Denied) { list.Children.Add(Note("Para ver las redes, Windows pide activar la ubicación para las apps de escritorio.")); list.Children.Add(Do("Abrir ese permiso", true, () => q.Leave("ms-settings:privacy-location"))); return; }
-        if (st.List.Count == 0) { list.Children.Add(Note(q.RadioOn(true) ? "Buscando redes..." : "El Wi-Fi está apagado.")); return; }
+        if (q.RadioOff(true)) { list.Children.Add(Note("El Wi-Fi está apagado.")); return; } if (st.List.Count == 0) { list.Children.Add(Note("Buscando redes...")); return; }
         foreach (var n0 in st.List)
         {
             var n = n0; string sub = busy == n.Name ? "Un momento..." : n.Now ? "Conectada" : n.Known ? "Guardada" : n.Safe ? "Con contraseña" : "Abierta, sin contraseña"; list.Children.Add(Item(App.Icon(Bars(n), 18, P.Ink), n.Name, sub, n.Now, n.Safe && !n.Known ? App.Icon(0xE72E, 12, P.Sub) : null, () => { if (busy == null) Expand(n.Name); })); if (open != n.Name || busy != null) continue;
