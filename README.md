@@ -22,7 +22,7 @@
 - **Menú Inicio:** busca apps y ajustes de Windows. Con clic derecho fijas una app en la barra. Se puede abrir con la tecla Windows.
 - **Fondos:** 9 diseños en cualquier color, para modo claro y oscuro, fijos o animados, hasta 4K.
 - **Carpetas:** 6 diseños de icono que combinan con tu tema.
-- **Personalizar:** colores, tamaños y el lugar de cada widget.
+- **Personalizar:** colores, tamaños y el lugar de cada widget. Los ajustes se guardan en un archivo para usarlos en otra PC.
 
 ### Acomoda los widgets
 

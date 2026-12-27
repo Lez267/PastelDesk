@@ -89,7 +89,7 @@ static class Wall
 class WallPanel : Pop
 {
     const double W = 672; static readonly double[] Hues = { 262, 225, 195, 165, 120, 42, 18, 338 }; static readonly string[] Tabs = { "Fondos", "Colores", "Tamaños", "Carpetas", "Ajustes" };
-    int tab, round; int seed = 3; double hue = -1; bool busy; string say; TextBlock msg, state; ScrollViewer view; Border foot; double tall; static readonly string[] Hints = { "Haz clic en uno para ponerlo. Cambia solo con el modo claro y oscuro.", "Toca un color, o arrastra la barra para elegir cualquier tono.", "Arrastra para hacer más chica o más grande cada cosa.", "Elige un diseño para las carpetas de tu escritorio.", "Inicio con Windows, movimiento y tamaño del fondo." }; readonly Border[] tabs = new Border[5]; Image[] imgs = new Image[9]; readonly ImageSource[] cache = new ImageSource[9]; string drawn; DispatcherTimer watch;
+    int tab, round; int seed = 3; double hue = -1; bool busy; string say; TextBlock msg, state; ScrollViewer view; Border foot; double tall; static readonly string[] Hints = { "Haz clic en uno para ponerlo. Cambia solo con el modo claro y oscuro.", "Toca un color, o arrastra la barra para elegir cualquier tono.", "Arrastra para hacer más chica o más grande cada cosa.", "Elige un diseño para las carpetas de tu escritorio.", "Inicio con Windows, barra, tus ajustes y movimiento del fondo." }; readonly Border[] tabs = new Border[5]; Image[] imgs = new Image[9]; readonly ImageSource[] cache = new ImageSource[9]; string drawn; DispatcherTimer watch;
     public int Ready { get { return cache.Count(c => c != null); } } public int Tab { get { return tab; } set { tab = value; Page(); } }
     public WallPanel(App a, bool t) : base(a, t) { }
     protected override string Title { get { return "Fondos y colores de PastelDesk"; } }
@@ -233,7 +233,24 @@ class WallPanel : Pop
         foreach (var r in new[] { new { n = "2K", w = 2560 }, new { n = "4K", w = 3840 }, new { n = "5K", w = 5120 }, new { n = "8K", w = 7680 } }) { var r1 = r; if (r.w > s.Width) sizes.Children.Add(Chip(r.n + " (" + r.w + " x " + (int)Math.Round((double)r.w * s.Height / s.Width) + ")", res == r.w, () => Resize(r1.w))); }
         foreach (FrameworkElement x in sizes.Children) x.Margin = new Thickness(8, 0, 0, 8);
         var boot = Section("Inicio de Windows", "Para que tu escritorio ya esté listo al encender la PC.", Line("Abrir PastelDesk al iniciar Windows", Boot.On, async on => { bool ok = await Boot.Set(on); Say(!ok ? "Windows no dejó cambiarlo." : on ? "Se abrirá solo al encender la PC." : "Ya no se abrirá solo."); }));
-        var peek = Section("Barra", "Al dejar el mouse sobre una app abierta se ven sus ventanas; ahí las abres o las cierras.", Line("Vista previa de las ventanas", Peeks.On, on => Config.Set("vistas", on ? "1" : "0"))); PaintState(); return App.Col(boot, peek, move, Section("Tamaño de la imagen", "La de tu pantalla es la más nítida en esta PC. Una mayor sirve si vas a conectar un monitor 4K; pesa más y tarda más en crearse.", sizes));
+        var peek = Section("Barra", "Al dejar el mouse sobre una app abierta se ven sus ventanas; ahí las abres o las cierras.", Line("Vista previa de las ventanas", Peeks.On, on => Config.Set("vistas", on ? "1" : "0"))); 
+        var files = new WrapPanel { Margin = new Thickness(-8, 0, 0, -8) }; files.Children.Add(Chip("Guardar en un archivo", true, SaveFile)); files.Children.Add(Chip("Usar un archivo", false, OpenFile)); if (File.Exists(Backup.Last)) files.Children.Add(Chip("Volver a los de antes", false, () => Load(Backup.Last, true))); foreach (FrameworkElement x in files.Children) x.Margin = new Thickness(8, 0, 0, 8);
+        var keep = Section("Tus ajustes", "Guárdalos en un archivo para dejar igual otra PC. Tus notas no se incluyen.", files); PaintState(); return App.Col(boot, peek, keep, move, Section("Tamaño de la imagen", "La de tu pantalla es la más nítida en esta PC. Una mayor sirve si vas a conectar un monitor 4K; pesa más y tarda más en crearse.", sizes));
+    }
+    // El panel espera mientras se elige el archivo
+    bool asking; protected override bool Held { get { return asking; } }
+    string Ask(Microsoft.Win32.FileDialog d) { d.Filter = "Ajustes de PastelDesk|*" + Backup.Ext; d.InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments); asking = true; try { return d.ShowDialog(w) == true ? d.FileName : null; } finally { asking = false; w.Activate(); } }
+    void SaveFile()
+    {
+        string f = Ask(new Microsoft.Win32.SaveFileDialog { Title = "Guardar mis ajustes", FileName = "Mis ajustes" + Backup.Ext, AddExtension = true }); if (f == null) return;
+        try { Backup.Write(f, app.MySettings(false)); Say("Listo: guardados en " + Path.GetFileName(f) + ". Ábrelo desde aquí en la otra PC."); } catch (IOException e) { Say("No se pudo guardar: " + e.Message); } catch (UnauthorizedAccessException e) { Say("No se pudo guardar: " + e.Message); }
+    }
+    void OpenFile() { string f = Ask(new Microsoft.Win32.OpenFileDialog { Title = "Usar un archivo de ajustes" }); if (f != null) Load(f, false); }
+    internal async void Load(string file, bool restore)
+    {
+        if (busy) return; string why; var d = Backup.Read(file, out why); if (d == null) { Say(why); return; } busy = true; Say("Aplicando los ajustes...");
+        try { var was = app.MySettings(true); await app.UseSettings(d, restore); try { Backup.Write(Backup.Last, was); } catch (IOException) { } catch (UnauthorizedAccessException) { } int no = app.Missing(); Say((restore ? "Listo: regresaron los de antes." : "Listo: ya son los tuyos.") + (no > 0 ? " " + no + (no == 1 ? " app fijada no está" : " apps fijadas no están") + " en esta PC." : "")); if (tab == 4) { string t = say; Page(); Say(t); } }
+        catch (Exception e) { Say("No se pudieron aplicar todos: " + e.Message); } finally { busy = false; }
     }
     async void Resize(int w)
     {
