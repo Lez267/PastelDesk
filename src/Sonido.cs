@@ -85,7 +85,7 @@ static class Sound
             Sessions(d, (key, pid, win, v) => { AppSound a; if (!apps.TryGetValue(key, out a)) { apps[key] = a = Describe(key, pid, win); v.GetMasterVolume(out a.Volume); v.GetMute(out a.Mute); } });
         });
         r.Outs = r.Outs.OrderBy(o => o.Name, StringComparer.CurrentCultureIgnoreCase).ToList(); r.Apps = apps.Values.OrderBy(a => a.Windows ? 1 : 0).ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-        try { if (now != "") { var c = Spatial(now); if (c.IsSpatialAudioSupported) { r.SpatialNow = Off(c.DefaultSpatialAudioFormat) ? "" : c.DefaultSpatialAudioFormat.ToUpperInvariant(); foreach (var f in Formats) if (c.IsSpatialAudioFormatSupported(f.Key)) r.Spatial.Add(f.Key.ToUpperInvariant()); } } } catch (Exception) { }
+        try { if (now != "") { var c = Spatial(now); if (c.IsSpatialAudioSupported) { r.SpatialNow = Off(c.DefaultSpatialAudioFormat) ? "" : c.DefaultSpatialAudioFormat.ToUpperInvariant(); var with = Extras(); foreach (var f in Formats) { string id = f.Key.ToUpperInvariant(); if (c.IsSpatialAudioFormatSupported(f.Key) && (id == r.SpatialNow || Ready(f.Value, with))) r.Spatial.Add(id); } } } } catch (Exception) { }
         return r;
     }
     static void Sessions(IDevice d, Action<string, uint, bool, ISimpleVolume> f)
@@ -132,6 +132,17 @@ static class Sound
 
     // Sonido espacial de la salida actual
     static WMA.SpatialAudioDeviceConfiguration Spatial(string id) { return WMA.SpatialAudioDeviceConfiguration.GetForDeviceId(@"\\?\SWD#MMDEVAPI#" + id + "#{e6327cad-dcec-4949-ae8a-991e976a79d2}"); }
+    // Windows acepta Dolby y DTS si el aparato los aguanta, pero solo se pueden poner con su app instalada
+    static List<string> Extras()
+    {
+        using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages")) return k == null ? new List<string>() : k.GetSubKeyNames().Where(n => n.StartsWith("DolbyLaboratories.", StringComparison.OrdinalIgnoreCase) || n.StartsWith("DTSInc.", StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+    internal static bool Ready(string name, List<string> with)
+    {
+        Func<string, bool> has = t => with.Any(n => n.IndexOf(t, StringComparison.OrdinalIgnoreCase) >= 0);
+        if (name.StartsWith("Dolby")) return has(".DolbyAccess") || name.EndsWith("bocinas") && has(".DolbyAtmos");
+        if (name.StartsWith("DTS")) return has(name.EndsWith("Ultra") ? ".DTSXUltra" : ".DTSSoundUnbound"); return true;
+    }
     static bool Off(string f) { Guid g; return string.IsNullOrEmpty(f) || Guid.TryParse(f, out g) && g == Guid.Empty; }
     static List<KeyValuePair<string, string>> formats;
     static List<KeyValuePair<string, string>> Formats

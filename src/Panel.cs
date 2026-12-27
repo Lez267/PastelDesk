@@ -102,6 +102,17 @@ abstract class Pop
     protected virtual void Hook() { }
     protected virtual bool Held { get { return false; } }   // sigue abierto aunque otra ventana tome el foco
 
+    [StructLayout(LayoutKind.Sequential)] struct PT { public int x, y; } [StructLayout(LayoutKind.Sequential)] struct RC { public int l, t, r, b; }
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k); [DllImport("user32.dll")] static extern bool GetCursorPos(out PT p); [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RC r);
+    bool OverBar(int x, int y) { RC r; return app.Dock.IsVisible && GetWindowRect(new WindowInteropHelper(app.Dock).Handle, out r) && x >= r.l && x < r.r && y >= r.t && y < r.b; }
+    // Mientras se presiona un botón de la barra, el panel espera: al soltar, ese botón decide si se cierra
+    bool Pressing { get { PT p; return (Mouse.LeftButton == MouseButtonState.Pressed || (GetAsyncKeyState(1) & 0x8000) != 0) && GetCursorPos(out p) && OverBar(p.x, p.y); } }
+    // La orilla del panel solo es sombra: los clics que caen ahí pasan al botón de la barra que está debajo
+    IntPtr Edge(IntPtr h, int msg, IntPtr wp, IntPtr lp, ref bool handled)
+    {
+        if (msg != 0x84) return IntPtr.Zero; int v = unchecked((int)lp.ToInt64()), x = (short)v, y = (short)(v >> 16); RC r; if (!GetWindowRect(h, out r)) return IntPtr.Zero; double m = Shadow * Motion.Dpi(w);
+        if (x >= r.l + m && x < r.r - m && y >= r.t + m && y < r.b - m || !OverBar(x, y)) return IntPtr.Zero; handled = true; return (IntPtr)(-1);
+    }
     public void Toggle() { if (IsOpen) Hide(); else Show(); }
     public void Hide()
     {
@@ -141,7 +152,8 @@ abstract class Pop
             w = new Window { Title = Title, WindowStyle = WindowStyle.None, Background = Brushes.Transparent, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true, UseLayoutRounding = true, ShowActivated = !test, WindowStartupLocation = WindowStartupLocation.Manual, FontFamily = App.Ui };
             Glass.Apply(w);
             w.Closing += (s, e) => { if (Application.Current != null && !Application.Current.Dispatcher.HasShutdownStarted) { e.Cancel = true; Hide(); } };
-            if (!test) w.Deactivated += (s, e) => { if (!Held) Hide(); };
+            w.SourceInitialized += (s, e) => HwndSource.FromHwnd(new WindowInteropHelper(w).Handle).AddHook(Edge);
+            if (!test) w.Deactivated += (s, e) => { if (!Held && !Pressing) Hide(); };
             Hook(); w.PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape && !e.Handled) { Hide(); e.Handled = true; } };
             Build(null);
         }
@@ -152,7 +164,7 @@ abstract class Pop
         if (watch == null)
         {
             watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-            watch.Tick += (s, e) => { if (!Held && (DateTime.Now - shownAt).TotalMilliseconds > 700 && GetForegroundWindow() != new WindowInteropHelper(w).Handle) Hide(); };
+            watch.Tick += (s, e) => { if (!Held && !Pressing && (DateTime.Now - shownAt).TotalMilliseconds > 700 && GetForegroundWindow() != new WindowInteropHelper(w).Handle) Hide(); };
         }
         watch.Start();
     }
