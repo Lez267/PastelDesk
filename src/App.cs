@@ -115,7 +115,7 @@ partial class App
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(wpf.Dispatcher));   // clima y música regresan siempre al hilo de la ventana
         dark = Config.Get("oscuro", "0") == "1"; LoadPalette();
         widgets = MakeWindow(); bar = MakeWindow();
-        startMenu = new StartMenu(this, testFile != null); quick = new QuickPanel(this, testFile != null); walls = new WallPanel(this, testFile != null); notices = new NoticePanel(this, testFile != null); city = new CityPanel(this, testFile != null); Agenda.Load(); agenda = new AgendaPanel(this, testFile != null); more = new TrayPanel(this, testFile != null); peeks = new Peeks(this); Tray.Changed += () => wpf.Dispatcher.BeginInvoke(new Action(() => { more.Fill(); ShowMore(); }));
+        startMenu = new StartMenu(this, testFile != null); quick = new QuickPanel(this, testFile != null); walls = new WallPanel(this, testFile != null); notices = new NoticePanel(this, testFile != null); city = new CityPanel(this, testFile != null); forecast = new ForecastPanel(this, testFile != null); Agenda.Load(); agenda = new AgendaPanel(this, testFile != null); more = new TrayPanel(this, testFile != null); peeks = new Peeks(this); Tray.Changed += () => wpf.Dispatcher.BeginInvoke(new Action(() => { more.Fill(); ShowMore(); }));
         Rebuild();
         widgets.SourceInitialized += (s, e) => Pin(widgets, () => false);
         bar.SourceInitialized += (s, e) => { Pin(bar, () => OnTop); HwndSource.FromHwnd(new WindowInteropHelper(bar).Handle).AddHook((IntPtr h, int msg, IntPtr wp, IntPtr lp, ref bool done) => { Solo.Message(msg); return IntPtr.Zero; }); };
@@ -187,7 +187,7 @@ partial class App
     // En pantalla completa no se ve nada; la tecla Windows saca la barra con su menú y se van juntos
     static bool peek; internal static bool Peeking { get { return peek; } } bool leaving; DispatcherTimer peekWatch; int peekIdle; static bool Full { get { return Solo.FullScreen || WinKey.FullScreen(); } }
     void WinTap() { widgets.Dispatcher.BeginInvoke(new Action(() => { if (Solo.CheckFull()) SoloChanged(); if (startMenu.IsOpen) { startMenu.Hide(); if (peek) Peek(false); return; } CloseOthers(startMenu); if ((!peek || leaving) && Full) Peek(true); startMenu.Show(); Beside(); })); }
-    Pop OpenPop { get { return new Pop[] { startMenu, quick, walls, notices, city, agenda, more }.FirstOrDefault(p => p.IsOpen); } } bool AnyOpen { get { return OpenPop != null; } }
+    Pop OpenPop { get { return new Pop[] { startMenu, quick, walls, notices, city, forecast, agenda, more }.FirstOrDefault(p => p.IsOpen); } } bool AnyOpen { get { return OpenPop != null; } }
     // Windows puede dejar la barra detrás del juego o video aunque el menú sí salga: se pone pegada al menú
     void Beside() { var p = OpenPop; if (peek && !leaving && p != null && p.Win != null) Native.SetWindowPos(new WindowInteropHelper(bar).Handle, new WindowInteropHelper(p.Win).Handle, 0, 0, 0, 0, 0x13); }
     // Al cerrarse el menú o un panel, la barra se va con él, a menos que el mouse esté sobre ella
@@ -230,7 +230,7 @@ partial class App
     async Task SetToasts(bool on) { if (!on) { osd.Stop(); toasts.Stop(); Veil.Stop(); return; } if (Veil.On || !await toasts.Start()) return; osd.Start(); Veil.Start(); }
     static bool UseWinKey { get { return Config.Get("teclaWindows", "1") == "1"; } }
     void ToggleStart() { widgets.Dispatcher.BeginInvoke(new Action(() => { CloseOthers(startMenu); startMenu.Toggle(); })); }
-    void CloseOthers(Pop keep) { peeks.Hide(); foreach (var p in new Pop[] { startMenu, quick, walls, notices, city, agenda, more }) if (p != keep) p.Hide(); }
+    void CloseOthers(Pop keep) { peeks.Hide(); foreach (var p in new Pop[] { startMenu, quick, walls, notices, city, forecast, agenda, more }) if (p != keep) p.Hide(); }
     void ToggleNotices() { CloseOthers(notices); toasts.Clear(); Badge(0); notices.Toggle(); }
     internal void Badge(int n) { if (badge != null) { bool on = n > 0; if (on != (badge.Tag != null)) { badge.Tag = on ? "si" : null; Motion.Go(badge.RenderTransform, ScaleTransform.ScaleXProperty, on ? 1 : 0, on ? 480 : 160, on ? Motion.Bouncy : Motion.In); Motion.Go(badge.RenderTransform, ScaleTransform.ScaleYProperty, on ? 1 : 0, on ? 480 : 160, on ? Motion.Bouncy : Motion.In); } } }
     internal AppEntry FindApp(string aumid) { return string.IsNullOrEmpty(aumid) ? null : startMenu.Apps.FirstOrDefault(a => string.Equals(a.Id, aumid, StringComparison.OrdinalIgnoreCase)); }
@@ -319,7 +319,7 @@ partial class App
         zoom = sc; air = Air * sc; var g = Widgets(); g.Margin = new Thickness(Air); Motion.Zoom(g, sc);   // espacio alrededor para que no se corte lo que crece al pasar el mouse
         Motion.Swap(widgets, g, animate ? (Point?)at(widgets) : null); Motion.Swap(bar, Bar(), animate && !down ? (Point?)at(bar) : null); UpdateDock(); bar.UpdateLayout(); PlaceBar(); if (down) Park();   // la barra debe tener su tamaño final antes de acomodar los paneles
         if (tab != null) tab.Content = Tab(); widgets.ContextMenu = Menu(); bar.ContextMenu = Menu();
-        startMenu.Refresh(at); quick.Refresh(at); walls.Refresh(at); notices.Refresh(at); city.Refresh(at); agenda.Refresh(at); more.Refresh(at); Tick();
+        startMenu.Refresh(at); quick.Refresh(at); walls.Refresh(at); notices.Refresh(at); city.Refresh(at); forecast.Refresh(at); agenda.Refresh(at); more.Refresh(at); Tick();
     }
     // Aplica un tamaño nuevo; los avisos se muestran un momento para ver cómo quedan
     DispatcherTimer sample;
@@ -383,7 +383,7 @@ partial class App
         weatherHost = new Grid(); var wv = new Viewbox { Width = 58, Height = 58, Child = weatherHost, HorizontalAlignment = HorizontalAlignment.Left };
         tTemp = T("", 42, P.InkT, Thin, Big); tTemp.HorizontalAlignment = HorizontalAlignment.Right; var wt = new Grid(); wt.Children.Add(wv); wt.Children.Add(tTemp);
         tCity = L("", 15, P.InkT, FontWeights.SemiBold); tDesc = L("", 13, P.InkT, FontWeights.Normal); tDesc.TextWrapping = TextWrapping.Wrap; M(tCity, 0, 10, 0, 1);
-        var wea = Clickable(Card(204, 156, 24, P.Ter, M(Col(wt, tCity, tDesc), 18, 16, 18, 0)), "Elegir ciudad para el clima", AskCity, 1.02); ToolTipService.SetPlacement(wea, System.Windows.Controls.Primitives.PlacementMode.Top); ToolTipService.SetVerticalOffset(wea, -6);
+        var wea = Clickable(Card(204, 156, 24, P.Ter, M(Col(wt, tCity, tDesc), 18, 16, 18, 0)), "Clima", OpenSky, 1.02); skyCard = wea; ToolTipService.SetPlacement(wea, System.Windows.Controls.Primitives.PlacementMode.Top); ToolTipService.SetVerticalOffset(wea, -6);
         // Estado de la PC
         rCpu = new Ring(50, 6, P.Prim, P.Acc, P.Ink, 13); rRam = new Ring(50, 6, P.Prim, P.Acc, P.Ink, 13); rBat = new Ring(50, 6, P.Prim, P.InkT, P.Ink, 13);
         Func<Ring, string, UIElement> cell = (r, s) => { var c = Col(r.Root, M(T(s, 12, P.Sub, FontWeights.Normal), 0, 8, 0, 0)); c.Width = 58; return c; };
@@ -558,24 +558,25 @@ partial class App
         using (var wc = new WebClient { Encoding = System.Text.Encoding.UTF8 })
             return (Dictionary<string, object>)new JavaScriptSerializer().DeserializeObject(await wc.DownloadStringTaskAsync(url));
     }
-    static double Num(object o) { return Convert.ToDouble(o, CultureInfo.InvariantCulture); }
+    Forecast sky; internal Forecast Sky { get { return sky; } } int skyTurn; bool fromSky; ForecastPanel forecast; FrameworkElement skyCard;
+    internal void LoadSky() { var _ = Weather(); }
+    void OpenSky() { if (Config.Get("lat", "") == "") { AskCity(); return; } CloseOthers(forecast); if (sky == null || (DateTime.Now - sky.Got).TotalMinutes > 16) LoadSky(); forecast.Refresh(); widgets.Dispatcher.BeginInvoke(new Action(forecast.Show)); }
+    internal void ChangeCity() { AskCity(); fromSky = true; }
     async Task Weather()
     {
-        string la = Config.Get("lat", ""), lo = Config.Get("lon", ""); if (la == "" || lo == "") return;
+        int my = ++skyTurn; string la = Config.Get("lat", ""), lo = Config.Get("lon", ""); if (la == "" || lo == "") return;
         try
         {
-            var j = await Json("https://api.open-meteo.com/v1/forecast?latitude=" + la + "&longitude=" + lo + "&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto");
-            var c = (Dictionary<string, object>)j["current"]; var d = (Dictionary<string, object>)j["daily"];
-            temp = Num(c["temperature_2m"]); code = Convert.ToInt32(c["weather_code"]); isDay = Convert.ToInt32(c["is_day"]) == 1;
-            tMax = Num(((object[])d["temperature_2m_max"])[0]); tMin = Num(((object[])d["temperature_2m_min"])[0]);
-            shownWeather = null; Tick();
+            var j = await Json("https://api.open-meteo.com/v1/forecast?latitude=" + la + "&longitude=" + lo + "" + Forecast.Query); if (my != skyTurn) return;   // ya se eligió otra ciudad
+            sky = Forecast.Parse(j); temp = sky.Temp; code = sky.Code; isDay = sky.IsDay; if (sky.Days.Count > 0) { tMax = sky.Days[0].Max; tMin = sky.Days[0].Min; }
+            shownWeather = null; Tick(); forecast.Refresh();
         }
         catch (Exception) { }   // sin internet: se queda el último dato
     }
-    void AskCity() { CloseOthers(city); widgets.Dispatcher.BeginInvoke(new Action(city.Show)); }
-    internal async void SetCity(string name, string lat, string lon) { Config.Set("ciudad", name); Config.Set("lat", lat); Config.Set("lon", lon); await Weather(); }
+    void AskCity() { fromSky = false; CloseOthers(city); widgets.Dispatcher.BeginInvoke(new Action(city.Show)); }
+    internal async void SetCity(string name, string lat, string lon) { Config.Set("ciudad", name); Config.Set("lat", lat); Config.Set("lon", lon); sky = null; temp = tMax = tMin = null; code = -1; bool back = fromSky; fromSky = false; Tick(); await Weather(); if (back) OpenSky(); }
     string shownWeather;
-    static FrameworkElement WeatherIcon(string k, Brush b)
+    internal static FrameworkElement WeatherIcon(string k, Brush b)
     {
         var c = new Canvas { Width = 100, Height = 100 };
         Action<string> path = d => c.Children.Add(new Shape { Data = Geometry.Parse(d), Stroke = b, StrokeThickness = 7, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round });
@@ -590,12 +591,13 @@ partial class App
         }
         return c;
     }
-    string WeatherKind()
+    string WeatherKind() { return WeatherKind(code, isDay); }
+    internal static string WeatherKind(int code, bool isDay)
     {
         if (code >= 95) return "rayo"; if ((code >= 71 && code <= 77) || code == 85 || code == 86) return "nieve"; if (code >= 51) return "lluvia"; if (code >= 45) return "niebla"; if (code >= 2) return "nube";
         return code < 0 ? "nube" : isDay ? "sol" : "luna";
     }
-    static string WeatherText(string k) { return k == "sol" ? "Despejado" : k == "luna" ? "Noche despejada" : k == "nube" ? "Nublado" : k == "niebla" ? "Niebla" : k == "nieve" ? "Nieve" : k == "rayo" ? "Tormenta" : "Lluvia"; }
+    internal static string WeatherText(string k) { return k == "sol" ? "Despejado" : k == "luna" ? "Noche despejada" : k == "nube" ? "Nublado" : k == "niebla" ? "Niebla" : k == "nieve" ? "Nieve" : k == "rayo" ? "Tormenta" : "Lluvia"; }
 
     // ---------- Actualización ----------
     static DateTime Nth(int y, int m, DayOfWeek d, int n) { var f = new DateTime(y, m, 1); return f.AddDays(((int)d - (int)f.DayOfWeek + 7) % 7 + 7 * (n - 1)); }
@@ -651,6 +653,7 @@ partial class App
         bool city = temp.HasValue; string k = WeatherKind();
         tTemp.Text = city ? Math.Round(temp.Value).ToString("0") + "°" : ""; tCity.Text = demo ? "Tu ciudad" : city ? Config.Get("ciudad", "") : "Clima";
         tDesc.Text = city ? WeatherText(k) + (tMax.HasValue ? "\n" + Math.Round(tMin.Value) + "° a " + Math.Round(tMax.Value) + "°" : "") : Config.Get("lat", "") != "" ? "Sin conexión" : "Haz clic para elegir tu ciudad";
+        string about = Config.Get("lat", "") != "" ? "Ver el clima por horas" : "Elegir ciudad para el clima"; if (skyCard.ToolTip as string != about) { skyCard.ToolTip = about; System.Windows.Automation.AutomationProperties.SetName(skyCard, about); }
         if (k != shownWeather || weatherHost.Children.Count == 0) { weatherHost.Children.Clear(); weatherHost.Children.Add(WeatherIcon(k, P.InkT)); shownWeather = k; }
         double cpu = demo ? .23 : Sys.Cpu(), ram = demo ? .48 : Sys.Ram(); rCpu.Set(cpu, (int)Math.Round(cpu * 100) + "%"); rRam.Set(ram, (int)Math.Round(ram * 100) + "%");
         int pct; bool ac; BatteryText(out pct, out ac); bool has = demo || HasBattery; if (demo) { pct = 86; ac = false; }
