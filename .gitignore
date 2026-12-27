@@ -2,6 +2,7 @@
 config.txt
 recordatorios.txt
 errores.txt
+*.pasteldesk
 *.tmp
 
 # Se generan solos

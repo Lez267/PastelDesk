@@ -86,7 +86,12 @@ static class Config
     }
     public static void Set(string k, object v)
     {
-        D[k] = Convert.ToString(v, CultureInfo.InvariantCulture);
+        Put(new Dictionary<string, string> { { k, Convert.ToString(v, CultureInfo.InvariantCulture) } });
+    }
+    // Varios a la vez; con null se quita el ajuste y vale el de fábrica
+    public static void Put(Dictionary<string, string> all)
+    {
+        foreach (var p in all) if (p.Value == null) D.Remove(p.Key); else D[p.Key] = p.Value;
         if (ReadOnly) return;   // primero en un archivo aparte: si se va la luz a la mitad, no se pierde lo que tenías
         string t = File1 + ".tmp"; try { File.WriteAllLines(t, D.Select(p => p.Key + "=" + p.Value).ToArray()); if (File.Exists(File1)) File.Replace(t, File1, null); else File.Move(t, File1); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }

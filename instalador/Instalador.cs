@@ -141,7 +141,7 @@ static class Pack
         say("Quitando archivos...", .65); Unlink(StartLink); Unlink(DeskLink); string p = Path.Combine(Dir, "fondos"), r = Path.Combine(p, "preparados"), c = Path.Combine(Dir, "carpetas");
         Action<string, string> del = (d, m) => { if (Directory.Exists(d)) foreach (var f in Directory.GetFiles(d, m)) { var g = f; Try(() => File.Delete(g)); } };
         del(r, "*.cso"); del(r, "inicio.perfil"); del(p, "pastel-*.png"); del(p, "pastel-*.tmp"); del(p, "fondo-*.png"); del(p, "fondo-*.jpg"); del(p, "anterior.jpg"); if (!File.Exists(Path.Combine(c, "lista.txt"))) del(c, "carpeta-*.ico");
-        del(Dir, "PastelDesk.exe*"); del(Dir, "PastelDesk.anterior.exe"); del(Dir, "errores.txt"); del(Dir, "*.txt.tmp"); if (data) { del(Dir, "config.txt"); del(Dir, "recordatorios.txt"); } del(Dir, "Desinstalar.exe");
+        del(Dir, "PastelDesk.exe*"); del(Dir, "PastelDesk.anterior.exe"); del(Dir, "errores.txt"); del(Dir, "*.txt.tmp"); if (data) { del(Dir, "config.txt"); del(Dir, "recordatorios.txt"); del(Dir, "ajustes-anteriores.pasteldesk"); } del(Dir, "Desinstalar.exe");
         foreach (var d in new[] { r, p, c, Dir }) if (Directory.Exists(d) && !Directory.EnumerateFileSystemEntries(d).Any()) Try(() => Directory.Delete(d));
         Registry.CurrentUser.DeleteSubKeyTree(UninstallKey + Id, false); say("Listo", 1);
     }
